@@ -22,6 +22,13 @@ import java.util.stream.Collectors;
 @Service
 public class OrderServiceImpl implements OrderService {
 
+    // Người bán chỉ được đi từng bước theo thứ tự này, hoặc hủy khi đơn chưa kết thúc
+    private static final Map<String, String> NEXT_STATUS = Map.of(
+            "PENDING", "CONFIRMED",
+            "CONFIRMED", "PROCESSING",
+            "PROCESSING", "SHIPPING",
+            "SHIPPING", "DELIVERED");
+
     @Autowired
     private OrderRepository orderRepository;
 
@@ -64,12 +71,30 @@ public class OrderServiceImpl implements OrderService {
         Address address = addressRepository.findByIdAndUserId(request.getAddressId(), customer.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy địa chỉ giao hàng"));
 
-        Cart cart = cartRepository.findByUserId(customer.getId())
+        // Khóa giỏ trước khi đọc: lần đặt thứ hai phải chờ, sau đó thấy giỏ đã trống
+        Cart cart = cartRepository.findByUserIdWithLock(customer.getId())
                 .orElseThrow(() -> new BadRequestException("Giỏ hàng của bạn đang trống"));
 
-        List<CartItem> cartItems = cartItemRepository.findByCartId(cart.getId());
+        // Sắp theo ID biến thể để các đơn đồng thời khóa kho cùng thứ tự, tránh deadlock
+        List<CartItem> cartItems = new ArrayList<>(cartItemRepository.findByCartId(cart.getId()));
+        cartItems.sort(Comparator.comparing(item -> item.getVariant().getId()));
         if (cartItems.isEmpty()) {
             throw new BadRequestException("Giỏ hàng của bạn đang trống!");
+        }
+
+        // Sản phẩm có thể đã bị ẩn hoặc shop bị khóa sau khi khách bỏ vào giỏ
+        for (CartItem item : cartItems) {
+            ProductVariant variant = item.getVariant();
+            Product product = variant.getProduct();
+            // Giỏ có thể chứa hàng của chính mình nếu được duyệt shop sau khi thêm
+            if (product.getShop().getOwner().getId().equals(customer.getId())) {
+                throw new BadRequestException("Bạn không thể mua sản phẩm của chính gian hàng mình!");
+            }
+            if (!variant.isActive() || !"ACTIVE".equals(product.getStatus())
+                    || !"ACTIVE".equals(product.getShop().getStatus())) {
+                throw new BadRequestException("Sản phẩm \"" + product.getName()
+                        + "\" hiện không còn bán. Vui lòng xóa khỏi giỏ hàng.");
+            }
         }
 
         // Nhóm các dòng hàng theo từng Shop để tiến hành tách đơn
@@ -99,6 +124,11 @@ public class OrderServiceImpl implements OrderService {
 
         BigDecimal overallSubtotal = BigDecimal.ZERO;
 
+        // Giữ chỗ tồn kho trong transaction (có Pessimistic Lock)
+        for (CartItem ci : cartItems) {
+            inventoryService.reserveStock(ci.getVariant().getId(), ci.getQuantity(), savedOrder.getId());
+        }
+
         // 2. Tách đơn con (ShopOrder) và tạo dòng sản phẩm chi tiết (OrderItem) cho từng Shop
         for (Map.Entry<Shop, List<CartItem>> entry : itemsByShop.entrySet()) {
             Shop shop = entry.getKey();
@@ -123,9 +153,6 @@ public class OrderServiceImpl implements OrderService {
                 BigDecimal unitPrice = ci.getVariant().getPrice(); // Lấy giá từ DB
                 BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(ci.getQuantity()));
                 shopSubtotal = shopSubtotal.add(lineTotal);
-
-                // Giữ chỗ tồn kho trong transaction (đã có Pessimistic Lock)
-                inventoryService.reserveStock(ci.getVariant().getId(), ci.getQuantity(), savedOrder.getId());
 
                 // Snapshot lịch sử sản phẩm tại thời điểm đặt mua
                 OrderItem orderItem = OrderItem.builder()
@@ -157,7 +184,8 @@ public class OrderServiceImpl implements OrderService {
         paymentService.createPayment(savedOrder.getId(), request.getPaymentMethod(), overallSubtotal);
 
         // 4. Xóa sạch giỏ hàng sau khi đặt thành công
-        cartItemRepository.deleteByCartId(cart.getId());
+        // Chỉ xóa đúng những dòng đã đặt
+        cartItemRepository.deleteAll(cartItems);
 
         return mapToResponse(savedOrder);
     }
@@ -208,8 +236,7 @@ public class OrderServiceImpl implements OrderService {
         User seller = userRepository.findByEmail(sellerEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
 
-        ShopOrder shopOrder = shopOrderRepository.findById(shopOrderId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng của Shop"));
+        ShopOrder shopOrder = findShopOrderForUpdate(shopOrderId);
 
         boolean isAdmin = seller.getRoles().stream().anyMatch(r -> r.getName() == RoleName.ROLE_ADMIN);
         boolean isShopOwner = shopOrder.getShop().getOwner().getId().equals(seller.getId());
@@ -219,8 +246,28 @@ public class OrderServiceImpl implements OrderService {
             throw new BadRequestException("Bạn không có quyền cập nhật trạng thái đơn hàng của gian hàng khác!");
         }
 
+        // Đã giao / đã hủy là trạng thái cuối: kho đã được xử lý, không cho đổi nữa
+        if (isFinished(shopOrder)) {
+            throw new BadRequestException("Đơn hàng đã kết thúc, không thể đổi trạng thái!");
+        }
+        if (!"CANCELLED".equals(newStatus) && !Objects.equals(NEXT_STATUS.get(shopOrder.getStatus()), newStatus)) {
+            throw new BadRequestException("Không thể chuyển đơn hàng từ " + shopOrder.getStatus() + " sang trạng thái này!");
+        }
+
         shopOrder.setStatus(newStatus);
+        if ("CANCELLED".equals(newStatus)) {
+            shopOrder.setCancelReason(isShopOwner ? "Người bán hủy đơn" : "Quản trị viên hủy đơn");
+        }
         ShopOrder updated = shopOrderRepository.save(shopOrder);
+
+        Long orderId = shopOrder.getOrder().getId();
+        if ("CANCELLED".equals(newStatus)) {
+            itemsByVariant(List.of(shopOrder)).forEach(item ->
+                    inventoryService.releaseStock(item.getVariant().getId(), item.getQuantity(), orderId));
+        } else if ("DELIVERED".equals(newStatus)) {
+            itemsByVariant(List.of(shopOrder)).forEach(item ->
+                    inventoryService.commitStock(item.getVariant().getId(), item.getQuantity(), orderId));
+        }
 
         // Cập nhật trạng thái tổng thể của Đơn tổng nếu tất cả đơn con hoàn thành
         updateParentOrderStatus(shopOrder.getOrder());
@@ -234,7 +281,7 @@ public class OrderServiceImpl implements OrderService {
         User user = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
 
-        Order order = orderRepository.findById(orderId)
+        Order order = orderRepository.findByIdWithLock(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
 
         boolean isBuyer = order.getCustomer().getId().equals(user.getId());
@@ -249,24 +296,23 @@ public class OrderServiceImpl implements OrderService {
             throw new BadRequestException("Không thể hủy đơn hàng ở trạng thái này!");
         }
 
-        order.setStatus("CANCELLED");
-        orderRepository.save(order);
-
-        List<ShopOrder> shopOrders = shopOrderRepository.findByOrderId(order.getId());
-        for (ShopOrder shopOrder : shopOrders) {
-            if (!"DELIVERED".equals(shopOrder.getStatus()) && !"CANCELLED".equals(shopOrder.getStatus())) {
-                shopOrder.setStatus("CANCELLED");
-                shopOrder.setCancelReason(reason);
-                shopOrderRepository.save(shopOrder);
-
-                List<OrderItem> items = orderItemRepository.findByShopOrderId(shopOrder.getId());
-                for (OrderItem item : items) {
-                    if (item.getVariant() != null) {
-                        inventoryService.releaseStock(item.getVariant().getId(), item.getQuantity(), order.getId());
-                    }
-                }
-            }
+        List<ShopOrder> toCancel = shopOrderRepository.findByOrderId(order.getId()).stream()
+                .filter(shopOrder -> !isFinished(shopOrder))
+                .collect(Collectors.toList());
+        // Người mua không hủy được khi hàng đã giao cho vận chuyển
+        if (!isAdmin && toCancel.stream().anyMatch(shopOrder -> "SHIPPING".equals(shopOrder.getStatus()))) {
+            throw new BadRequestException("Đơn hàng có kiện đang được vận chuyển, không thể hủy!");
         }
+        for (ShopOrder shopOrder : toCancel) {
+            shopOrder.setStatus("CANCELLED");
+            shopOrder.setCancelReason(reason);
+            shopOrderRepository.save(shopOrder);
+        }
+        itemsByVariant(toCancel).forEach(item ->
+                inventoryService.releaseStock(item.getVariant().getId(), item.getQuantity(), order.getId()));
+
+        // Nếu đã có kiện giao xong thì đơn tổng là hoàn tất, không phải đã hủy
+        updateParentOrderStatus(order);
     }
 
     @Override
@@ -275,8 +321,7 @@ public class OrderServiceImpl implements OrderService {
         User user = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
 
-        ShopOrder shopOrder = shopOrderRepository.findById(shopOrderId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng của Shop"));
+        ShopOrder shopOrder = findShopOrderForUpdate(shopOrderId);
 
         boolean isBuyer = shopOrder.getOrder().getCustomer().getId().equals(user.getId());
         boolean isSeller = shopOrder.getShop().getOwner().getId().equals(user.getId());
@@ -287,8 +332,11 @@ public class OrderServiceImpl implements OrderService {
             throw new BadRequestException("Bạn không có quyền hủy đơn hàng này!");
         }
 
-        if ("DELIVERED".equals(shopOrder.getStatus()) || "CANCELLED".equals(shopOrder.getStatus())) {
+        if (isFinished(shopOrder)) {
             throw new BadRequestException("Không thể hủy đơn hàng ở trạng thái này!");
+        }
+        if (!isSeller && !isAdmin && "SHIPPING".equals(shopOrder.getStatus())) {
+            throw new BadRequestException("Đơn hàng đang được vận chuyển, không thể hủy!");
         }
 
         shopOrder.setStatus("CANCELLED");
@@ -296,29 +344,48 @@ public class OrderServiceImpl implements OrderService {
         shopOrderRepository.save(shopOrder);
 
         // Hoàn lại số lượng tồn kho đã giữ chỗ
-        List<OrderItem> items = orderItemRepository.findByShopOrderId(shopOrder.getId());
-        for (OrderItem item : items) {
-            if (item.getVariant() != null) {
-                inventoryService.releaseStock(item.getVariant().getId(), item.getQuantity(), shopOrder.getOrder().getId());
-            }
-        }
+        itemsByVariant(List.of(shopOrder)).forEach(item ->
+                inventoryService.releaseStock(item.getVariant().getId(), item.getQuantity(), shopOrder.getOrder().getId()));
 
         updateParentOrderStatus(shopOrder.getOrder());
     }
 
+    // Khóa đơn tổng rồi mới đọc đơn con, để trạng thái đọc được là mới nhất
+    private ShopOrder findShopOrderForUpdate(Long shopOrderId) {
+        Long orderId = shopOrderRepository.findOrderIdById(shopOrderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng của Shop"));
+        orderRepository.findByIdWithLock(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
+        return shopOrderRepository.findById(shopOrderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng của Shop"));
+    }
+
+    private boolean isFinished(ShopOrder shopOrder) {
+        return "DELIVERED".equals(shopOrder.getStatus()) || "CANCELLED".equals(shopOrder.getStatus());
+    }
+
+    // Các dòng hàng còn biến thể, sắp theo ID biến thể để khóa kho cùng một thứ tự
+    private List<OrderItem> itemsByVariant(List<ShopOrder> shopOrders) {
+        return shopOrders.stream()
+                .flatMap(shopOrder -> orderItemRepository.findByShopOrderId(shopOrder.getId()).stream())
+                .filter(item -> item.getVariant() != null)
+                .sorted(Comparator.comparing(item -> item.getVariant().getId()))
+                .collect(Collectors.toList());
+    }
+
     private void updateParentOrderStatus(Order order) {
         List<ShopOrder> shopOrders = shopOrderRepository.findByOrderId(order.getId());
-        boolean allCompleted = !shopOrders.isEmpty() && shopOrders.stream().allMatch(so -> "DELIVERED".equals(so.getStatus()));
-        boolean allCancelled = !shopOrders.isEmpty() && shopOrders.stream().allMatch(so -> "CANCELLED".equals(so.getStatus()));
+        boolean allFinished = !shopOrders.isEmpty() && shopOrders.stream().allMatch(this::isFinished);
+        boolean anyDelivered = shopOrders.stream().anyMatch(so -> "DELIVERED".equals(so.getStatus()));
 
-        if (allCompleted) {
-            order.setStatus("COMPLETED");
-        } else if (allCancelled) {
-            order.setStatus("CANCELLED");
+        // Mọi kiện đã kết thúc: có kiện giao được là hoàn tất (các kiện còn lại đã hủy), ngược lại là đã hủy
+        if (allFinished) {
+            order.setStatus(anyDelivered ? "COMPLETED" : "CANCELLED");
         } else {
             order.setStatus("PROCESSING");
         }
         orderRepository.save(order);
+        paymentService.syncWithShopOrders(order, shopOrders);
     }
 
     private OrderResponse mapToResponse(Order order) {
@@ -345,6 +412,7 @@ public class OrderServiceImpl implements OrderService {
                 .status(order.getStatus())
                 .paymentMethod(paymentMethod)
                 .paymentStatus(paymentStatus)
+                .refundAmount(payment != null ? payment.getRefundAmount() : null)
                 .note(order.getNote())
                 .createdAt(order.getCreatedAt())
                 .shopOrders(shopOrderResponses)

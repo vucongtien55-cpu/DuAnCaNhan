@@ -72,19 +72,37 @@
                 const res = await apiRequest('/seller/shops/me', 'GET', null, true);
                 if (res && res.data) {
                     const shop = res.data;
+                    // Bị từ chối: giữ lại form, điền sẵn hồ sơ cũ để sửa và gửi lại
+                    if (shop.status === 'REJECTED') {
+                        showRejected(shop);
+                        return;
+                    }
                     document.querySelector('.apply-container').innerHTML = `
                         <div style="text-align: center; padding: 30px 10px;">
                             <div style="font-size: 54px; margin-bottom: 16px;">🏪</div>
-                            <h2 style="font-size: 22px; font-weight: 800; margin-bottom: 10px;">Gian hàng: ${shop.name}</h2>
-                            <p style="margin-bottom: 20px;">Trạng thái hiện tại: <span class="badge badge-${shop.status === 'ACTIVE' ? 'success' : 'warning'}">${shop.status}</span></p>
+                            <h2 style="font-size: 22px; font-weight: 800; margin-bottom: 10px;">Gian hàng: ${escapeHtml(shop.name)}</h2>
+                            <p style="margin-bottom: 20px;">Trạng thái hiện tại: <span class="badge badge-${shop.status === 'ACTIVE' ? 'success' : 'warning'}">${escapeHtml(shop.status)}</span></p>
                             ${shop.status === 'PENDING' ? '<p style="color: var(--text-muted);">Hồ sơ của bạn đang được Ban Quản Trị xét duyệt. Vui lòng quay lại sau ít phút.</p>' : ''}
                             ${shop.status === 'ACTIVE' ? '<a href="/seller-dashboard.html" class="btn btn-primary btn-lg">Truy cập Kênh Người Bán</a>' : ''}
+                            ${shop.status === 'SUSPENDED' ? `<p style="color: var(--danger);">Gian hàng đang bị tạm khóa. Lý do: ${escapeHtml(shop.adminNote || 'không ghi rõ')}</p>` : ''}
                         </div>
                     `;
                 }
             } catch (e) {
                 // No shop yet, allow applying
             }
+        }
+
+        function showRejected(shop) {
+            const notice = document.createElement('p');
+            notice.id = 'rejectNotice';
+            notice.style.cssText = 'color: var(--danger); margin-bottom: 16px;';
+            notice.textContent = `Hồ sơ trước đã bị từ chối. Lý do: ${shop.adminNote || 'không ghi rõ'}. Bạn có thể sửa và gửi lại.`;
+            document.getElementById('applyShopForm').prepend(notice);
+            document.getElementById('shopName').value = shop.name || '';
+            document.getElementById('contactPhone').value = shop.contactPhone || '';
+            document.getElementById('logoUrl').value = shop.logoUrl || '';
+            document.getElementById('description').value = shop.description || '';
         }
 
         async function handleApplyShop(e) {

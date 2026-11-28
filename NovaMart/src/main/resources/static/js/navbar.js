@@ -16,8 +16,8 @@ function renderNavbar() {
         userMenuHtml = `
             <div class="user-dropdown" id="userDropdown">
                 <button class="user-profile-btn" onclick="toggleDropdown(event)">
-                    <div class="user-avatar-circle">${(user.fullName || user.email).charAt(0).toUpperCase()}</div>
-                    <span>${user.fullName || user.email}</span>
+                    <div class="user-avatar-circle">${escapeHtml((user.fullName || user.email || '').charAt(0).toUpperCase())}</div>
+                    <span>${escapeHtml(user.fullName || user.email)}</span>
                     <span style="font-size: 10px;">▼</span>
                 </button>
                 <div class="dropdown-menu" id="dropdownMenu">
@@ -167,8 +167,17 @@ function renderFooter() {
     applyTranslations();
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
     renderNavbar();
     renderFooter();
+
+    // Kiểm tra phiên với server rồi vẽ lại navbar nếu trạng thái đăng nhập/role/họ tên thay đổi
+    if (getToken()) {
+        const before = localStorage.getItem('novamart_user');
+        await verifySession();
+        if (localStorage.getItem('novamart_user') !== before) {
+            renderNavbar();
+        }
+    }
 });
 

@@ -40,29 +40,32 @@ public class ShopServiceImpl implements ShopService {
     public ShopResponse applyShop(String userEmail, ApplyShopRequest request) {
         User user = getUserByEmail(userEmail);
 
-        // Quy tắc nghiệp vụ: Mỗi người dùng chỉ được đăng ký tối đa 1 Shop trong phiên bản MVP
-        if (shopRepository.existsByOwnerId(user.getId())) {
+        // Quy tắc nghiệp vụ: Mỗi người dùng chỉ được đăng ký tối đa 1 Shop trong phiên bản MVP.
+        // Hồ sơ bị từ chối được sửa và gửi lại trên chính bản ghi cũ.
+        Shop existing = shopRepository.findByOwnerId(user.getId()).orElse(null);
+        if (existing != null && !"REJECTED".equals(existing.getStatus())) {
             throw new BadRequestException("Tài khoản của bạn đã gửi yêu cầu hoặc đang sở hữu gian hàng!");
         }
 
-        if (shopRepository.existsByName(request.getName())) {
+        boolean keepsName = existing != null && existing.getName().equals(request.getName());
+        if (!keepsName && shopRepository.existsByName(request.getName())) {
             throw new BadRequestException("Tên gian hàng này đã được đăng ký!");
         }
 
         String slug = generateSlug(request.getName());
-        if (shopRepository.existsBySlug(slug)) {
+        boolean keepsSlug = existing != null && existing.getSlug().equals(slug);
+        if (!keepsSlug && shopRepository.existsBySlug(slug)) {
             throw new BadRequestException("Đường dẫn (slug) của tên gian hàng này đã bị trùng lặp, vui lòng chọn tên khác!");
         }
 
-        Shop shop = Shop.builder()
-                .owner(user)
-                .name(request.getName())
-                .slug(slug)
-                .description(request.getDescription())
-                .logoUrl(request.getLogoUrl())
-                .contactPhone(request.getContactPhone())
-                .status("PENDING") // Trạng thái chờ Admin duyệt
-                .build();
+        Shop shop = existing != null ? existing : Shop.builder().owner(user).build();
+        shop.setName(request.getName());
+        shop.setSlug(slug);
+        shop.setDescription(request.getDescription());
+        shop.setLogoUrl(request.getLogoUrl());
+        shop.setContactPhone(request.getContactPhone());
+        shop.setStatus("PENDING"); // Trạng thái chờ Admin duyệt
+        shop.setAdminNote(null);
 
         return mapToResponse(shopRepository.save(shop));
     }
@@ -77,9 +80,14 @@ public class ShopServiceImpl implements ShopService {
 
     @Override
     public ShopResponse getShopBySlug(String slug) {
+        // Trang công khai: chỉ gian hàng đang hoạt động, không lộ thông tin nội bộ
         Shop shop = shopRepository.findBySlug(slug)
+                .filter(found -> "ACTIVE".equals(found.getStatus()))
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy gian hàng"));
-        return mapToResponse(shop);
+        ShopResponse response = mapToResponse(shop);
+        response.setOwnerId(null);
+        response.setAdminNote(null);
+        return response;
     }
 
     @Override
@@ -96,11 +104,13 @@ public class ShopServiceImpl implements ShopService {
         Shop shop = shopRepository.findById(shopId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy gian hàng"));
 
-        if (!"PENDING".equals(shop.getStatus())) {
-            throw new BadRequestException("Gian hàng không ở trạng thái chờ duyệt!");
+        // Duyệt hồ sơ mới, hoặc mở lại gian hàng đang bị khóa
+        if (!"PENDING".equals(shop.getStatus()) && !"SUSPENDED".equals(shop.getStatus())) {
+            throw new BadRequestException("Gian hàng không ở trạng thái chờ duyệt hoặc tạm khóa!");
         }
 
         shop.setStatus("ACTIVE");
+        shop.setAdminNote(null);
         shop.setApprovedAt(LocalDateTime.now());
 
         // Phê duyệt thành công: Tự động bổ sung vai trò ROLE_SELLER cho chủ tài khoản
@@ -123,6 +133,9 @@ public class ShopServiceImpl implements ShopService {
         Shop shop = shopRepository.findById(shopId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy gian hàng"));
 
+        if (!"PENDING".equals(shop.getStatus())) {
+            throw new BadRequestException("Chỉ từ chối được hồ sơ đang chờ duyệt. Gian hàng đang hoạt động hãy dùng khóa shop.");
+        }
         shop.setStatus("REJECTED");
         shop.setAdminNote(reason);
         return mapToResponse(shopRepository.save(shop));
@@ -134,6 +147,9 @@ public class ShopServiceImpl implements ShopService {
         Shop shop = shopRepository.findById(shopId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy gian hàng"));
 
+        if (!"ACTIVE".equals(shop.getStatus())) {
+            throw new BadRequestException("Chỉ khóa được gian hàng đang hoạt động!");
+        }
         shop.setStatus("SUSPENDED");
         shop.setAdminNote(reason);
         return mapToResponse(shopRepository.save(shop));

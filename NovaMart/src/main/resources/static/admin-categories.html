@@ -121,10 +121,10 @@
                     allCategories = res.data;
                     tbody.innerHTML = res.data.map(c => `
                         <tr>
-                            <td><strong>${c.name}</strong></td>
-                            <td><code>/${c.slug}</code></td>
-                            <td>${c.parentName ? `<span class="badge badge-dark">${c.parentName}</span>` : '<span style="color: var(--text-muted);">Gốc</span>'}</td>
-                            <td style="color: var(--text-muted); font-size: 13px;">${c.description || '-'}</td>
+                            <td><strong>${escapeHtml(c.name)}</strong></td>
+                            <td><code>/${escapeHtml(c.slug)}</code></td>
+                            <td>${c.parentName ? `<span class="badge badge-dark">${escapeHtml(c.parentName)}</span>` : '<span style="color: var(--text-muted);">Gốc</span>'}</td>
+                            <td style="color: var(--text-muted); font-size: 13px;">${escapeHtml(c.description || '-')}</td>
                             <td><span class="badge badge-success">HOẠT ĐỘNG</span></td>
                         </tr>
                     `).join('');
@@ -132,7 +132,7 @@
                     tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 40px; color: var(--text-muted);">Chưa có danh mục nào.</td></tr>';
                 }
             } catch (e) {
-                tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--danger);">${e.message}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--danger);">${escapeHtml(e.message)}</td></tr>`;
             }
         }
 
@@ -140,7 +140,7 @@
             document.getElementById('createCategoryForm').reset();
             const select = document.getElementById('catParent');
             select.innerHTML = '<option value="">-- Là danh mục gốc (không có cha) --</option>' + 
-                allCategories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+                allCategories.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
             document.getElementById('categoryModal').style.display = 'flex';
         }
 

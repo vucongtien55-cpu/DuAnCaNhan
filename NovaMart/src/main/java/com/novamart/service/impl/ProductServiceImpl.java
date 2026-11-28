@@ -48,13 +48,15 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public Page<ProductResponse> getActiveProducts(Pageable pageable) {
-        return productRepository.findByStatus("ACTIVE", pageable)
+        return productRepository.findByStatusAndShop_Status("ACTIVE", "ACTIVE", pageable)
                 .map(this::mapToResponse);
     }
 
     @Override
     public ProductResponse getProductById(Long productId) {
+        // Công khai: sản phẩm bị ẩn hoặc thuộc shop không hoạt động coi như không tồn tại
         Product product = productRepository.findById(productId)
+                .filter(found -> "ACTIVE".equals(found.getStatus()) && "ACTIVE".equals(found.getShop().getStatus()))
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm"));
         return mapToResponse(product);
     }
@@ -172,6 +174,16 @@ public class ProductServiceImpl implements ProductService {
             throw new BadRequestException("Bạn không có quyền thay đổi trạng thái sản phẩm của gian hàng khác!");
         }
 
+        // REJECTED là quyết định kiểm duyệt: chỉ Admin đặt và gỡ
+        Set<String> allowed = isAdmin
+                ? Set.of("DRAFT", "ACTIVE", "INACTIVE", "REJECTED")
+                : Set.of("DRAFT", "ACTIVE", "INACTIVE");
+        if (!allowed.contains(status)) {
+            throw new BadRequestException("Trạng thái sản phẩm không hợp lệ!");
+        }
+        if (!isAdmin && "REJECTED".equals(product.getStatus())) {
+            throw new BadRequestException("Sản phẩm đã bị từ chối kiểm duyệt, vui lòng liên hệ quản trị viên!");
+        }
         product.setStatus(status);
         return mapToResponse(productRepository.save(product));
     }

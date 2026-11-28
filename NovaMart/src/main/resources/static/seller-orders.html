@@ -52,6 +52,26 @@
     <script src="/js/api.js"></script>
     <script src="/js/navbar.js"></script>
     <script>
+        // Chỉ đưa ra bước kế tiếp hợp lệ (server cũng kiểm tra); đơn đã kết thúc không còn gì để đổi
+        const NEXT_STEP = {
+            PENDING: ['CONFIRMED', 'Xác nhận đơn'],
+            CONFIRMED: ['PROCESSING', 'Đang chuẩn bị hàng'],
+            PROCESSING: ['SHIPPING', 'Bàn giao vận chuyển'],
+            SHIPPING: ['DELIVERED', 'Đã giao thành công']
+        };
+
+        function statusSelect(order) {
+            const next = NEXT_STEP[order.status];
+            if (!next) return '';
+            return `
+                <select class="form-control" style="width: auto; padding: 4px 10px; font-size: 13px;"
+                        onchange="updateOrderStatus(${order.shopOrderId}, this.value)">
+                    <option value="" disabled selected>Cập nhật trạng thái...</option>
+                    <option value="${next[0]}">${next[1]} (${next[0]})</option>
+                    <option value="CANCELLED">Hủy đơn hàng (CANCELLED)</option>
+                </select>`;
+        }
+
         async function loadShopOrders() {
             if (!isLoggedIn()) {
                 window.location.href = '/login.html';
@@ -78,21 +98,12 @@
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
                             <div>
                                 <span style="font-size: 13px; color: var(--text-muted);">Mã đơn con:</span>
-                                <strong style="font-size: 16px; margin-left: 4px;">#${order.shopOrderCode}</strong>
+                                <strong style="font-size: 16px; margin-left: 4px;">#${escapeHtml(order.shopOrderCode)}</strong>
                             </div>
                             <div style="display: flex; align-items: center; gap: 12px;">
-                                <span class="status-badge status-${order.status}">${order.status}</span>
+                                <span class="status-badge status-${escapeHtml(order.status)}">${escapeHtml(order.status)}</span>
                                 
-                                <!-- Status Update Dropdown -->
-                                <select class="form-control" style="width: auto; padding: 4px 10px; font-size: 13px;" 
-                                        onchange="updateOrderStatus(${order.shopOrderId}, this.value)">
-                                    <option value="" disabled selected>Cập nhật trạng thái...</option>
-                                    <option value="CONFIRMED">Xác nhận đơn (CONFIRMED)</option>
-                                    <option value="PROCESSING">Đang chuẩn bị hàng (PROCESSING)</option>
-                                    <option value="SHIPPING">Bàn giao vận chuyển (SHIPPING)</option>
-                                    <option value="DELIVERED">Đã giao thành công (DELIVERED)</option>
-                                    <option value="CANCELLED">Hủy đơn hàng (CANCELLED)</option>
-                                </select>
+                                ${statusSelect(order)}
                             </div>
                         </div>
 
@@ -101,8 +112,8 @@
                             ${order.items ? order.items.map(it => `
                                 <div style="display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 8px;">
                                     <div>
-                                        <strong>${it.productName}</strong> 
-                                        <span style="color: var(--text-muted);">(${it.variantName} - ${it.sku})</span>
+                                        <strong>${escapeHtml(it.productName)}</strong> 
+                                        <span style="color: var(--text-muted);">(${escapeHtml(it.variantName)} - ${escapeHtml(it.sku)})</span>
                                         <span style="margin-left: 6px;">x ${it.quantity}</span>
                                     </div>
                                     <div style="font-weight: 700;">${formatPrice(it.lineTotal)}</div>
@@ -118,7 +129,7 @@
                 `).join('');
 
             } catch (e) {
-                container.innerHTML = `<div style="text-align: center; color: var(--danger); padding: 40px;">${e.message}</div>`;
+                container.innerHTML = `<div style="text-align: center; color: var(--danger); padding: 40px;">${escapeHtml(e.message)}</div>`;
             }
         }
 

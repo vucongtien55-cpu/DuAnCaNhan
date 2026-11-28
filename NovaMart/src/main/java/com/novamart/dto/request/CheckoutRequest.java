@@ -14,6 +14,7 @@ public class CheckoutRequest {
 
     // Phương thức thanh toán (COD hoặc MOCK_ONLINE)
     @NotBlank(message = "Vui lòng chọn phương thức thanh toán")
+    @jakarta.validation.constraints.Pattern(regexp = "COD|MOCK_ONLINE", message = "Phương thức thanh toán không hợp lệ")
     private String paymentMethod;
 
     // Ghi chú đơn hàng cho người bán (nếu có)

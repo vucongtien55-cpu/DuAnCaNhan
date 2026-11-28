@@ -34,6 +34,7 @@ public class OrderResponse {
     private String status;
     private String paymentMethod;
     private String paymentStatus;
+    private BigDecimal refundAmount;
     private String note;
     private LocalDateTime createdAt;
 

@@ -9,6 +9,9 @@ public interface AuthService {
     // Đăng ký tài khoản khách hàng (ROLE_CUSTOMER)
     String register(RegisterRequest request);
 
-    // Đăng nhập hệ thống và trả về JWT Token
-    AuthResponse login(LoginRequest request);
+    // Đăng nhập hệ thống và trả về JWT Token (clientIp dùng để chống dò mật khẩu)
+    AuthResponse login(LoginRequest request, String clientIp);
+
+    // Đăng xuất: thu hồi toàn bộ token đã cấp cho tài khoản
+    void logout(String email);
 }

@@ -38,6 +38,11 @@ public class User {
     @Column(name = "da_xac_minh_email", nullable = false)
     private boolean emailVerified = false;
 
+    // Tăng lên khi đăng xuất/khóa tài khoản để vô hiệu hóa mọi JWT đã cấp trước đó.
+    // Có default 0 để ddl-auto=update thêm cột được vào bảng đã có dữ liệu.
+    @Column(name = "phien_ban_token", nullable = false, columnDefinition = "integer default 0")
+    private int tokenVersion;
+
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(
             name = "nguoi_dung_vai_tro",

@@ -144,7 +144,7 @@
                     document.getElementById('nameDisplay').innerText = u.fullName || 'Chưa đặt tên';
                     document.getElementById('emailDisplay').innerText = u.email;
                     document.getElementById('rolesBadges').innerHTML = u.roles.map(r => `
-                        <span class="badge badge-dark" style="margin-right: 4px;">${r.replace('ROLE_', '')}</span>
+                        <span class="badge badge-dark" style="margin-right: 4px;">${escapeHtml(r.replace('ROLE_', ''))}</span>
                     `).join('');
                 }
             } catch (e) {
@@ -163,12 +163,12 @@
                         <div class="address-box">
                             <div>
                                 <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
-                                    <strong style="font-size: 15px;">${a.recipientName}</strong>
-                                    <span style="font-size: 13px; color: var(--text-muted);">| ${a.recipientPhone}</span>
+                                    <strong style="font-size: 15px;">${escapeHtml(a.recipientName)}</strong>
+                                    <span style="font-size: 13px; color: var(--text-muted);">| ${escapeHtml(a.recipientPhone)}</span>
                                     ${a.default ? '<span class="badge badge-dark">Mặc định</span>' : ''}
                                 </div>
                                 <div style="font-size: 13px; color: var(--text-muted);">
-                                    ${a.detail}, ${a.ward}, ${a.district}, ${a.province}
+                                    ${escapeHtml(a.detail)}, ${escapeHtml(a.ward)}, ${escapeHtml(a.district)}, ${escapeHtml(a.province)}
                                 </div>
                             </div>
                             <div style="display: flex; gap: 8px;">

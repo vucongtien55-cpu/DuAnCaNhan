@@ -4,6 +4,7 @@ import com.novamart.dto.response.PaymentResponse;
 import com.novamart.entity.Order;
 import com.novamart.entity.Payment;
 import com.novamart.entity.RoleName;
+import com.novamart.entity.ShopOrder;
 import com.novamart.entity.User;
 import com.novamart.exception.BadRequestException;
 import com.novamart.exception.ResourceNotFoundException;
@@ -52,7 +53,8 @@ public class PaymentServiceImpl implements PaymentService {
         User user = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
 
-        Order order = orderRepository.findById(orderId)
+        // Khóa đơn để thanh toán không chạy chen với thao tác hủy
+        Order order = orderRepository.findByIdWithLock(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
 
         boolean isAdmin = user.getRoles().stream().anyMatch(r -> r.getName() == RoleName.ROLE_ADMIN);
@@ -66,9 +68,10 @@ public class PaymentServiceImpl implements PaymentService {
         Payment payment = paymentRepository.findByOrderId(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông tin thanh toán"));
 
-        if ("SUCCESS".equals(payment.getStatus())) {
-            throw new BadRequestException("Đơn hàng này đã được thanh toán trước đó!");
+        if (!"MOCK_ONLINE".equals(payment.getMethod())) {
+            throw new BadRequestException("Đơn hàng này không dùng thanh toán trực tuyến!");
         }
+        requirePayable(order, payment);
 
         payment.setStatus("SUCCESS");
         payment.setPaidAt(LocalDateTime.now());
@@ -87,6 +90,9 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     @Transactional
     public PaymentResponse markCodAsCollected(Long orderId) {
+        Order order = orderRepository.findByIdWithLock(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
+
         Payment payment = paymentRepository.findByOrderId(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông tin thanh toán"));
 
@@ -94,19 +100,71 @@ public class PaymentServiceImpl implements PaymentService {
             throw new BadRequestException("Phương thức thanh toán của đơn hàng không phải là COD!");
         }
 
+        requirePayable(order, payment);
+
         payment.setStatus("SUCCESS");
         payment.setPaidAt(LocalDateTime.now());
         payment.setProviderReference("COD-COLLECTED-" + System.currentTimeMillis());
         Payment savedPayment = paymentRepository.save(payment);
 
         // Cập nhật trạng thái đơn hàng
-        Order order = payment.getOrder();
-        if (order != null && "PENDING".equals(order.getStatus())) {
+        if ("PENDING".equals(order.getStatus())) {
             order.setStatus("PROCESSING");
             orderRepository.save(order);
         }
 
         return mapToResponse(savedPayment);
+    }
+
+    // Chỉ thu tiền một lần, và không thu cho đơn đã hủy
+    private void requirePayable(Order order, Payment payment) {
+        if ("CANCELLED".equals(order.getStatus())) {
+            throw new BadRequestException("Đơn hàng đã hủy, không thể thanh toán!");
+        }
+        if (!"PENDING".equals(payment.getStatus())) {
+            throw new BadRequestException("Đơn hàng này đã được thanh toán trước đó!");
+        }
+    }
+
+    @Override
+    @Transactional
+    public void syncWithShopOrders(Order order, java.util.List<ShopOrder> shopOrders) {
+        Payment payment = paymentRepository.findByOrderId(order.getId()).orElse(null);
+        if (payment == null) {
+            return;
+        }
+
+        BigDecimal cancelled = shopOrders.stream()
+                .filter(so -> "CANCELLED".equals(so.getStatus()))
+                .map(ShopOrder::getSubtotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        // Số tiền khách thực sự phải trả sau khi bỏ các kiện đã hủy
+        BigDecimal payable = order.getGrandTotal().subtract(cancelled);
+        boolean nothingLeft = payable.signum() <= 0;
+
+        if ("PENDING".equals(payment.getStatus())) {
+            if (nothingLeft) {
+                payment.setStatus("CANCELLED");
+            } else {
+                payment.setAmount(payable);
+                boolean allFinished = shopOrders.stream()
+                        .allMatch(so -> "DELIVERED".equals(so.getStatus()) || "CANCELLED".equals(so.getStatus()));
+                // COD: giao xong hết nghĩa là đã thu tiền
+                if (allFinished && "COD".equals(payment.getMethod())) {
+                    payment.setStatus("SUCCESS");
+                    payment.setPaidAt(LocalDateTime.now());
+                    payment.setProviderReference("COD-DELIVERED-" + System.currentTimeMillis());
+                }
+            }
+        } else if (!"CANCELLED".equals(payment.getStatus())) {
+            // Đã thu tiền: phần chênh lệch phải hoàn lại cho khách
+            BigDecimal refund = payment.getAmount().subtract(payable.max(BigDecimal.ZERO));
+            if (refund.signum() > 0) {
+                payment.setRefundAmount(refund);
+                payment.setStatus(nothingLeft ? "REFUND_PENDING" : "PARTIAL_REFUND");
+            }
+        }
+        paymentRepository.save(payment);
     }
 
     private PaymentResponse mapToResponse(Payment payment) {

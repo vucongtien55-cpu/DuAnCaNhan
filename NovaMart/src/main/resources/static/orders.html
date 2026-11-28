@@ -78,6 +78,38 @@
     <script>
         let currentCancelOrderId = null;
 
+        const PAYMENT_LABELS = {
+            PENDING: 'Chưa thanh toán',
+            SUCCESS: 'Đã thanh toán',
+            CANCELLED: 'Đã hủy, không phải thanh toán',
+            PARTIAL_REFUND: 'Chờ hoàn tiền một phần',
+            REFUND_PENDING: 'Chờ hoàn tiền'
+        };
+
+        function paymentLine(order) {
+            if (!order.paymentStatus) return '';
+            const method = order.paymentMethod === 'COD' ? 'Khi nhận hàng (COD)' : 'Trực tuyến';
+            const refund = order.refundAmount ? ` (${formatPrice(order.refundAmount)})` : '';
+            const canPay = order.paymentMethod === 'MOCK_ONLINE' && order.paymentStatus === 'PENDING'
+                && order.status !== 'CANCELLED';
+            return `
+                <div style="display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 16px; font-size: 13px;">
+                    <span>Thanh toán: ${method} · <strong>${escapeHtml(PAYMENT_LABELS[order.paymentStatus] || order.paymentStatus)}</strong>${refund}</span>
+                    ${canPay ? `<button class="btn btn-primary btn-sm" onclick="payOrder(${order.orderId}, this)">Thanh toán ngay</button>` : ''}
+                </div>`;
+        }
+
+        async function payOrder(orderId, button) {
+            button.disabled = true;
+            try {
+                await apiRequest(`/payments/mock/confirm/${orderId}`, 'POST', null, true);
+                showToast('Thanh toán thành công!', 'success');
+            } catch (e) {
+                showToast(e.message || 'Thanh toán thất bại', 'error');
+            }
+            loadMyOrders();
+        }
+
         async function loadMyOrders() {
             if (!isLoggedIn()) {
                 window.location.href = '/login.html';
@@ -104,13 +136,14 @@
                         <div class="order-card-header">
                             <div>
                                 <span style="font-size: 13px; color: var(--text-muted);">Mã đơn:</span>
-                                <strong style="font-size: 15px; margin-left: 4px;">#${order.orderCode}</strong>
+                                <strong style="font-size: 15px; margin-left: 4px;">#${escapeHtml(order.orderCode)}</strong>
                                 <span style="margin: 0 8px; color: var(--border-color);">|</span>
                                 <span style="font-size: 13px; color: var(--text-muted);">${formatDate(order.createdAt)}</span>
                             </div>
                             <div style="display: flex; align-items: center; gap: 12px;">
-                                <span class="status-badge status-${order.status}">${order.status}</span>
-                                ${order.status === 'PENDING' || order.status === 'PROCESSING' ? `
+                                <span class="status-badge status-${escapeHtml(order.status)}">${escapeHtml(order.status)}</span>
+                                ${(order.status === 'PENDING' || order.status === 'PROCESSING')
+                                    && !(order.shopOrders || []).some(so => so.status === 'SHIPPING') ? `
                                     <button class="btn btn-outline btn-sm" onclick="openCancelModal(${order.orderId})" style="color: var(--danger); border-color: var(--danger);">
                                         Hủy đơn
                                     </button>
@@ -120,24 +153,26 @@
 
                         <div class="order-card-body">
                             <div style="margin-bottom: 16px; font-size: 13px; color: var(--text-muted);">
-                                📍 <strong>Giao tới:</strong> ${order.recipientName} (${order.recipientPhone}) - ${order.shippingAddress}
+                                📍 <strong>Giao tới:</strong> ${escapeHtml(order.recipientName)} (${escapeHtml(order.recipientPhone)}) - ${escapeHtml(order.shippingAddress)}
                             </div>
 
                             <!-- Shop Orders List -->
                             ${order.shopOrders ? order.shopOrders.map(so => `
                                 <div class="sub-order-box">
                                     <div style="display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 13px;">
-                                        <strong>🏪 Gian hàng: ${so.shopName}</strong>
-                                        <span class="status-badge status-${so.status}">${so.status}</span>
+                                        <strong>🏪 Gian hàng: ${escapeHtml(so.shopName)}</strong>
+                                        <span class="status-badge status-${escapeHtml(so.status)}">${escapeHtml(so.status)}</span>
                                     </div>
                                     ${so.items ? so.items.map(it => `
                                         <div style="display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px;">
-                                            <div>${it.productName} (${it.variantName}) x ${it.quantity}</div>
+                                            <div>${escapeHtml(it.productName)} (${escapeHtml(it.variantName)}) x ${it.quantity}</div>
                                             <div style="font-weight: 700;">${formatPrice(it.lineTotal)}</div>
                                         </div>
                                     `).join('') : ''}
                                 </div>
                             `).join('') : ''}
+
+                            ${paymentLine(order)}
 
                             <div style="display: flex; justify-content: flex-end; align-items: center; gap: 16px; margin-top: 20px; font-size: 16px;">
                                 <span>Tổng thanh toán:</span>
@@ -148,7 +183,7 @@
                 `).join('');
 
             } catch (e) {
-                container.innerHTML = `<div style="text-align: center; color: var(--danger); padding: 40px;">${e.message}</div>`;
+                container.innerHTML = `<div style="text-align: center; color: var(--danger); padding: 40px;">${escapeHtml(e.message)}</div>`;
             }
         }
 

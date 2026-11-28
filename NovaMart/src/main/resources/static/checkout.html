@@ -147,11 +147,11 @@
                         <div class="address-radio-box ${addr.default || idx === 0 ? 'active' : ''}" 
                              onclick="selectAddress(${addr.id}, this)">
                             <div style="display: flex; justify-content: space-between;">
-                                <strong style="font-size: 15px;">${addr.recipientName} (${addr.recipientPhone})</strong>
+                                <strong style="font-size: 15px;">${escapeHtml(addr.recipientName)} (${escapeHtml(addr.recipientPhone)})</strong>
                                 ${addr.default ? '<span class="badge badge-dark">Mặc định</span>' : ''}
                             </div>
                             <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
-                                ${addr.detail}, ${addr.ward}, ${addr.district}, ${addr.province}
+                                ${escapeHtml(addr.detail)}, ${escapeHtml(addr.ward)}, ${escapeHtml(addr.district)}, ${escapeHtml(addr.province)}
                             </div>
                         </div>
                     `).join('');
@@ -184,8 +184,8 @@
                             itemsHtml += `
                                 <div style="display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 13px;">
                                     <div>
-                                        <div style="font-weight: 700;">${item.productName}</div>
-                                        <div style="color: var(--text-muted);">${item.variantName} x ${item.quantity}</div>
+                                        <div style="font-weight: 700;">${escapeHtml(item.productName)}</div>
+                                        <div style="color: var(--text-muted);">${escapeHtml(item.variantName)} x ${item.quantity}</div>
                                     </div>
                                     <div style="font-weight: 700;">${formatPrice(item.lineTotal)}</div>
                                 </div>
@@ -218,6 +218,11 @@
                 return;
             }
 
+            // Khóa nút để không bấm đặt hàng hai lần (server cũng đã chặn)
+            const placeButton = document.querySelector('button[onclick="submitCheckout()"]');
+            if (placeButton.disabled) return;
+            placeButton.disabled = true;
+
             const note = document.getElementById('orderNote').value.trim();
 
             try {
@@ -231,17 +236,24 @@
                     const order = res.data;
                     showToast('Đặt hàng thành công!', 'success');
 
-                    // If mock payment, confirm it or redirect
+                    // Đơn đã tạo; nếu thanh toán lỗi thì báo rõ, khách thanh toán lại ở trang đơn hàng
+                    let delay = 800;
                     if (selectedPayment === 'MOCK_ONLINE') {
-                        await apiRequest(`/payments/mock/confirm/${order.orderId}`, 'POST', null, true).catch(() => {});
+                        try {
+                            await apiRequest(`/payments/mock/confirm/${order.orderId}`, 'POST', null, true);
+                        } catch (payError) {
+                            showToast(`Chưa thanh toán được: ${payError.message}. Bạn có thể thanh toán lại ở trang đơn hàng.`, 'error');
+                            delay = 3000;
+                        }
                     }
 
                     setTimeout(() => {
                         window.location.href = `/orders.html?successOrder=${order.orderCode}`;
-                    }, 800);
+                    }, delay);
                 }
             } catch (e) {
                 showToast(e.message || 'Lỗi khi đặt hàng!', 'error');
+                placeButton.disabled = false;
             }
         }
 

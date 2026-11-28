@@ -117,13 +117,13 @@
                     tbody.innerHTML = res.data.map(s => `
                         <tr>
                             <td>
-                                <strong>${s.name}</strong>
-                                ${s.adminNote ? `<div style="font-size: 12px; color: var(--danger); margin-top: 4px;">Ghi chú: ${s.adminNote}</div>` : ''}
+                                <strong>${escapeHtml(s.name)}</strong>
+                                ${s.adminNote ? `<div style="font-size: 12px; color: var(--danger); margin-top: 4px;">Ghi chú: ${escapeHtml(s.adminNote)}</div>` : ''}
                             </td>
-                            <td><code>/${s.slug}</code></td>
-                            <td>${s.contactPhone}</td>
-                            <td style="max-width: 320px; font-size: 13px; color: var(--text-muted);">${s.description || '-'}</td>
-                            <td><span class="badge badge-${s.status === 'ACTIVE' ? 'success' : (s.status === 'PENDING' ? 'warning' : 'danger')}">${s.status}</span></td>
+                            <td><code>/${escapeHtml(s.slug)}</code></td>
+                            <td>${escapeHtml(s.contactPhone)}</td>
+                            <td style="max-width: 320px; font-size: 13px; color: var(--text-muted);">${escapeHtml(s.description || '-')}</td>
+                            <td><span class="badge badge-${s.status === 'ACTIVE' ? 'success' : (s.status === 'PENDING' ? 'warning' : 'danger')}">${escapeHtml(s.status)}</span></td>
                             <td>
                                 <div style="display: flex; gap: 6px;">
                                     ${s.status === 'PENDING' ? `
@@ -144,7 +144,7 @@
                     tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 40px; color: var(--text-muted);">Không có gian hàng nào ở trạng thái ${currentStatusTab}.</td></tr>`;
                 }
             } catch (e) {
-                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--danger);">${e.message}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--danger);">${escapeHtml(e.message)}</td></tr>`;
             }
         }
 

@@ -142,7 +142,7 @@
                 const res = await apiRequest('/categories');
                 if (res && res.data) {
                     const select = document.getElementById('pCategory');
-                    select.innerHTML = res.data.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+                    select.innerHTML = res.data.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
                 }
             } catch (e) {
                 console.error(e);
@@ -158,23 +158,23 @@
                         <tr>
                             <td>
                                 <div style="display: flex; align-items: center; gap: 12px;">
-                                    <img src="${(p.imageUrls && p.imageUrls.length > 0) ? p.imageUrls[0] : 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=100&q=80'}" style="width: 50px; height: 50px; object-fit: cover; border-radius: var(--radius-sm);">
+                                    <img src="${safeImageUrl(p.imageUrls && p.imageUrls[0], 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=100&q=80')}" style="width: 50px; height: 50px; object-fit: cover; border-radius: var(--radius-sm);">
                                     <div>
-                                        <strong>${p.name}</strong>
-                                        <div style="font-size: 12px; color: var(--text-muted);">Slug: ${p.slug}</div>
+                                        <strong>${escapeHtml(p.name)}</strong>
+                                        <div style="font-size: 12px; color: var(--text-muted);">Slug: ${escapeHtml(p.slug)}</div>
                                     </div>
                                 </div>
                             </td>
-                            <td>${p.categoryName}</td>
+                            <td>${escapeHtml(p.categoryName)}</td>
                             <td><strong>${formatPrice(p.minPrice)}</strong></td>
                             <td>
                                 ${p.variants ? p.variants.map(v => `
                                     <div style="font-size: 12px;">
-                                        • ${v.variantName} (${v.sku}): <strong>${v.stockAvailable}</strong> tồn
+                                        • ${escapeHtml(v.variantName)} (${escapeHtml(v.sku)}): <strong>${v.stockAvailable}</strong> tồn
                                     </div>
                                 `).join('') : '-'}
                             </td>
-                            <td><span class="badge badge-${p.status === 'ACTIVE' ? 'success' : 'dark'}">${p.status}</span></td>
+                            <td><span class="badge badge-${p.status === 'ACTIVE' ? 'success' : 'dark'}">${escapeHtml(p.status)}</span></td>
                             <td>
                                 <button class="btn btn-outline btn-sm" onclick="toggleProductStatus(${p.id}, '${p.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'}')">
                                     ${p.status === 'ACTIVE' ? 'Tạm ẩn' : 'Bán lại'}
@@ -186,7 +186,7 @@
                     tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 40px; color: var(--text-muted);">Chưa có sản phẩm nào. Hãy đăng sản phẩm đầu tiên!</td></tr>';
                 }
             } catch (e) {
-                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--danger);">${e.message}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--danger);">${escapeHtml(e.message)}</td></tr>`;
             }
         }
 

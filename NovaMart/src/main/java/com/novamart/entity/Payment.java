@@ -24,7 +24,11 @@ public class Payment {
     private String method; // COD, MOCK_ONLINE
 
     @Column(name = "trang_thai", nullable = false, length = 20)
-    private String status; // PENDING, SUCCESS, FAILED, REFUNDED
+    private String status; // PENDING, SUCCESS, CANCELLED, PARTIAL_REFUND, REFUND_PENDING
+
+    // Số tiền cần hoàn cho khách do hủy sau khi đã thanh toán (chưa tích hợp hoàn tiền tự động)
+    @Column(name = "so_tien_can_hoan", precision = 19, scale = 2)
+    private BigDecimal refundAmount;
 
     @Column(name = "so_tien", nullable = false, precision = 19, scale = 2)
     private BigDecimal amount;

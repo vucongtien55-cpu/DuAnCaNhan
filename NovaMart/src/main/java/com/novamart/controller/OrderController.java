@@ -57,7 +57,7 @@ public class OrderController {
 
     // Seller: Cập nhật trạng thái xử lý đơn hàng con (CONFIRMED, PROCESSING, SHIPPING, DELIVERED)
     @PatchMapping("/seller/shop-orders/{id}/status")
-    @PreAuthorize("hasAuthority('ROLE_SELLER')")
+    @PreAuthorize("hasAnyAuthority('ROLE_SELLER', 'ROLE_ADMIN')")
     public ResponseEntity<ApiResponse<OrderResponse.ShopOrderResponse>> updateShopOrderStatus(Authentication authentication,
                                                                                               @PathVariable Long id,
                                                                                               @RequestParam String status) {

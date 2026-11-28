@@ -49,8 +49,13 @@ public class CartServiceImpl implements CartService {
         ProductVariant variant = variantRepository.findById(request.getVariantId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy biến thể sản phẩm"));
 
+        if (variant.getProduct().getShop().getOwner().getId().equals(cart.getUser().getId())) {
+            throw new BadRequestException("Bạn không thể mua sản phẩm của chính gian hàng mình!");
+        }
+
         // Kiểm tra trạng thái đang bán của sản phẩm và biến thể
-        if (!variant.isActive() || !"ACTIVE".equals(variant.getProduct().getStatus())) {
+        if (!variant.isActive() || !"ACTIVE".equals(variant.getProduct().getStatus())
+                || !"ACTIVE".equals(variant.getProduct().getShop().getStatus())) {
             throw new BadRequestException("Sản phẩm này hiện đã ngưng kinh doanh!");
         }
 

@@ -142,10 +142,10 @@
                     tbody.innerHTML = rows.map(r => `
                         <tr>
                             <td>
-                                <strong>${r.productName}</strong>
-                                <div style="font-size: 12px; color: var(--text-muted);">${r.variantName}</div>
+                                <strong>${escapeHtml(r.productName)}</strong>
+                                <div style="font-size: 12px; color: var(--text-muted);">${escapeHtml(r.variantName)}</div>
                             </td>
-                            <td><code>${r.sku}</code></td>
+                            <td><code>${escapeHtml(r.sku)}</code></td>
                             <td>
                                 <strong style="font-size: 16px; color: ${r.stockAvailable < 5 ? 'var(--danger)' : 'var(--success)'};">
                                     ${r.stockAvailable}
@@ -154,7 +154,7 @@
                             <td><span class="badge badge-info">Giữ chỗ đơn</span></td>
                             <td><span style="font-size: 12px; color: var(--text-muted);">Vừa cập nhật</span></td>
                             <td>
-                                <button class="btn btn-outline btn-sm" onclick="openAdjustModal(${r.variantId}, '${r.variantName} (${r.sku})')">
+                                <button class="btn btn-outline btn-sm" onclick="openAdjustModal(${r.variantId}, this.dataset.title)" data-title="${escapeHtml(r.variantName)} (${escapeHtml(r.sku)})">
                                     ± Nhập/Xuất kho
                                 </button>
                                 <button class="btn btn-outline btn-sm" onclick="openHistoryModal(${r.variantId})">
@@ -165,7 +165,7 @@
                     `).join('');
                 }
             } catch (e) {
-                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--danger);">${e.message}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--danger);">${escapeHtml(e.message)}</td></tr>`;
             }
         }
 
@@ -217,11 +217,11 @@
                                 ${res.data.map(h => `
                                     <tr>
                                         <td>${formatDate(h.createdAt)}</td>
-                                        <td><span class="badge badge-dark">${h.transactionType}</span></td>
+                                        <td><span class="badge badge-dark">${escapeHtml(h.transactionType)}</span></td>
                                         <td style="font-weight: 700; color: ${h.changeQuantity > 0 ? 'var(--success)' : 'var(--danger)'};">
                                             ${h.changeQuantity > 0 ? '+' : ''}${h.changeQuantity}
                                         </td>
-                                        <td style="font-size: 13px; color: var(--text-muted);">${h.note || '-'}</td>
+                                        <td style="font-size: 13px; color: var(--text-muted);">${escapeHtml(h.note || '-')}</td>
                                     </tr>
                                 `).join('')}
                             </tbody>
@@ -231,7 +231,7 @@
                     container.innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted);">Chưa có lịch sử biến động kho cho biến thể này.</div>';
                 }
             } catch (e) {
-                container.innerHTML = `<div style="color: var(--danger);">${e.message}</div>`;
+                container.innerHTML = `<div style="color: var(--danger);">${escapeHtml(e.message)}</div>`;
             }
         }
 

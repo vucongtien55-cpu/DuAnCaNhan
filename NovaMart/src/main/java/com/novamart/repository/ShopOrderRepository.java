@@ -12,6 +12,10 @@ import java.util.Optional;
 @Repository
 public interface ShopOrderRepository extends JpaRepository<ShopOrder, Long> {
 
+    // Chỉ lấy ID đơn tổng (không nạp entity) để khóa đơn tổng trước khi đọc trạng thái đơn con
+    @org.springframework.data.jpa.repository.Query("SELECT s.order.id FROM ShopOrder s WHERE s.id = :id")
+    Optional<Long> findOrderIdById(@org.springframework.data.repository.query.Param("id") Long id);
+
     // Tìm đơn hàng con của Shop theo mã shopOrderCode
     Optional<ShopOrder> findByShopOrderCode(String shopOrderCode);
 

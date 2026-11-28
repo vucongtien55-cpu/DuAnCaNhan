@@ -15,4 +15,7 @@ public interface PaymentService {
 
     // Admin / Shipper xác nhận đã thu tiền đơn hàng COD
     PaymentResponse markCodAsCollected(Long orderId);
+
+    // Cập nhật thanh toán sau khi các đơn con đổi trạng thái (hủy, giao xong)
+    void syncWithShopOrders(com.novamart.entity.Order order, java.util.List<com.novamart.entity.ShopOrder> shopOrders);
 }

@@ -144,7 +144,7 @@
                         li.innerHTML = `
                             <label>
                                 <input type="radio" name="catFilter" value="${c.id}" onchange="filterCategory('${c.id}')">
-                                ${c.name}
+                                ${escapeHtml(c.name)}
                             </label>
                         `;
                         list.appendChild(li);
@@ -204,13 +204,13 @@
                         return `
                             <div class="product-card">
                                 <div class="product-card-img-wrap" onclick="location.href='/product-detail.html?id=${p.id}'" style="cursor: pointer;">
-                                    <img src="${img}" alt="${p.name}" class="product-card-img">
-                                    <span class="product-card-badge">${p.categoryName || 'Thủ công'}</span>
+                                    <img src="${safeImageUrl(img)}" alt="${escapeHtml(p.name)}" class="product-card-img">
+                                    <span class="product-card-badge">${escapeHtml(p.categoryName || 'Thủ công')}</span>
                                 </div>
                                 <div class="product-card-body">
-                                    <div class="product-card-shop">${p.shopName}</div>
+                                    <div class="product-card-shop">${escapeHtml(p.shopName)}</div>
                                     <h4 class="product-card-title">
-                                        <a href="/product-detail.html?id=${p.id}">${p.name}</a>
+                                        <a href="/product-detail.html?id=${p.id}">${escapeHtml(p.name)}</a>
                                     </h4>
                                     <div class="product-card-price-row">
                                         <div class="product-card-price">${formatPrice(p.minPrice)}</div>

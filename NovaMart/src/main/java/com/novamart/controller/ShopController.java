@@ -41,11 +41,10 @@ public class ShopController {
     }
 
     /**
-     * Seller API: Xem thông tin gian hàng cá nhân của mình
-     * Yêu cầu quyền ROLE_SELLER.
+     * Xem thông tin gian hàng cá nhân của mình
+     * Chỉ cần đăng nhập: người đang chờ duyệt hoặc bị từ chối cũng phải xem được trạng thái hồ sơ.
      */
     @GetMapping("/seller/shops/me")
-    @PreAuthorize("hasAuthority('ROLE_SELLER')")
     public ResponseEntity<ApiResponse<ShopResponse>> getMyShop(Authentication authentication) {
         ShopResponse shop = shopService.getMyShop(authentication.getName());
         return ResponseEntity.ok(ApiResponse.success("Lấy thông tin gian hàng thành công", shop));
