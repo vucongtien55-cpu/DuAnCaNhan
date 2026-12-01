@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thông báo - NovaMart</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/guest.css">
+    <style>
+        .notice {
+            display: block;
+            background: var(--bg-white);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 14px 18px;
+            margin-bottom: 10px;
+        }
+        .notice.unread { border-left: 4px solid var(--primary-accent); font-weight: 600; }
+        .notice small { display: block; color: var(--text-muted); font-weight: 400; }
+    </style>
+</head>
+<body class="guest">
+    <header class="site-header" id="siteHeader"></header>
+
+    <div class="container page">
+        <nav class="breadcrumb"><a href="/index.html">Trang chủ</a><span>/</span><span>Thông báo</span></nav>
+        <h1 class="page-title" style="margin-bottom: 20px;">Thông báo</h1>
+        <div id="notificationList" class="notice-list">Đang tải...</div>
+    </div>
+
+    <footer class="site-footer" id="siteFooter"></footer>
+
+    <script src="/js/i18n-en.js"></script>
+    <script src="/js/translations.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/navbar.js"></script>
+    <script>
+        // Thông báo đơn hàng lưu mã trạng thái, đổi sang tiếng Việt khi hiển thị
+        const readable = message => message.replace(/trạng thái ([A-Z]+)$/,
+            (_, code) => `trạng thái ${statusLabel('shopOrder', code)}`);
+
+        async function loadNotifications() {
+            if (!isLoggedIn()) {
+                window.location.href = '/login.html';
+                return;
+            }
+            const { items } = (await apiRequest('/notifications', 'GET', null, true)).data;
+            document.getElementById('notificationList').innerHTML = items.length ? items.map(n => `
+                <a class="notice ${n.read ? '' : 'unread'}" href="${escapeHtml(n.link.startsWith('/') ? n.link : '#')}">
+                    <span>${escapeHtml(readable(n.message))}</span>
+                    <small>${formatDate(n.createdAt)}</small>
+                </a>
+            `).join('') : '<div class="state-box">Chưa có thông báo nào.</div>';
+            // Mở trang này nghĩa là đã xem
+            await apiRequest('/notifications/read-all', 'PATCH', null, true);
+            const badge = document.getElementById('noticeBadge');
+            if (badge) badge.style.display = 'none';
+        }
+
+        document.addEventListener('DOMContentLoaded', loadNotifications);
+    </script>
+</body>
+</html>

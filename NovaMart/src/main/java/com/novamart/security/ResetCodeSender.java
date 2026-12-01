@@ -37,37 +37,53 @@ public class ResetCodeSender {
         this.logCode = logCode;
     }
 
-    public void send(ResetChannel channel, String destination, String code) {
-        if (channel == ResetChannel.EMAIL && mailSender != null) {
-            mailExecutor.execute(() -> sendEmail(destination, code));
-        } else if (logCode) {
-            log.warn("[CHỈ DÙNG KHI PHÁT TRIỂN] Mã đặt lại mật khẩu qua {} cho {}: {}", channel, destination, code);
-        } else {
-            log.warn("Chưa cấu hình dịch vụ gửi {}, không gửi được mã đặt lại mật khẩu", channel);
+    // Mục đích của mã, dùng cho tiêu đề và nội dung
+    public enum Purpose {
+        PASSWORD_RESET("đặt lại mật khẩu"),
+        REGISTRATION("xác minh tài khoản");
+
+        private final String text;
+
+        Purpose(String text) {
+            this.text = text;
         }
     }
 
-    private void sendEmail(String destination, String code) {
+    public void send(ResetChannel channel, String destination, String code) {
+        send(channel, destination, code, Purpose.PASSWORD_RESET);
+    }
+
+    public void send(ResetChannel channel, String destination, String code, Purpose purpose) {
+        if (channel == ResetChannel.EMAIL && mailSender != null) {
+            mailExecutor.execute(() -> sendEmail(destination, code, purpose));
+        } else if (logCode) {
+            log.warn("[CHỈ DÙNG KHI PHÁT TRIỂN] Mã {} qua {} cho {}: {}", purpose.text, channel, destination, code);
+        } else {
+            log.warn("Chưa cấu hình dịch vụ gửi {}, không gửi được mã {}", channel, purpose.text);
+        }
+    }
+
+    private void sendEmail(String destination, String code, Purpose purpose) {
         SimpleMailMessage message = new SimpleMailMessage();
         if (!from.isBlank()) {
             message.setFrom(from);
         }
         message.setTo(destination);
-        message.setSubject("NovaMart - Mã đặt lại mật khẩu");
+        message.setSubject("NovaMart - Mã " + purpose.text);
         message.setText("""
                 Chào bạn,
 
-                Mã xác minh để đặt lại mật khẩu NovaMart của bạn là: %s
+                Mã %s NovaMart của bạn là: %s
 
                 Mã có hiệu lực trong 10 phút. Không chia sẻ mã này cho bất kỳ ai.
-                Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này.
-                """.formatted(code));
+                Nếu bạn không yêu cầu, hãy bỏ qua email này.
+                """.formatted(purpose.text, code));
         try {
             mailSender.send(message);
-            log.info("Đã gửi email đặt lại mật khẩu");
+            log.info("Đã gửi email mã {}", purpose.text);
         } catch (MailException e) {
             // Không ghi mã ra log; chỉ ghi nguyên nhân để sửa cấu hình
-            log.error("Gửi email đặt lại mật khẩu thất bại: {}", e.getMessage());
+            log.error("Gửi email mã {} thất bại: {}", purpose.text, e.getMessage());
         }
     }
 

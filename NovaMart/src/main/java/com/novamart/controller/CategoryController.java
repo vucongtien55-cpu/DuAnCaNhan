@@ -53,4 +53,31 @@ public class CategoryController {
         CategoryResponse category = categoryService.createCategory(name, description, parentId);
         return ResponseEntity.ok(ApiResponse.success("Tạo danh mục sản phẩm thành công", category));
     }
+
+    // Admin API: mọi danh mục, kể cả đang ẩn
+    @GetMapping("/admin/all")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public ResponseEntity<ApiResponse<List<CategoryResponse>>> getAllCategories() {
+        return ResponseEntity.ok(ApiResponse.success("Lấy danh sách danh mục thành công", categoryService.getAllCategories()));
+    }
+
+    // Admin API: sửa tên, mô tả, danh mục cha, ẩn / hiện
+    @PutMapping("/admin/{id}")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public ResponseEntity<ApiResponse<CategoryResponse>> updateCategory(@PathVariable Long id,
+                                                                        @RequestParam String name,
+                                                                        @RequestParam(required = false) String description,
+                                                                        @RequestParam(required = false) Long parentId,
+                                                                        @RequestParam(defaultValue = "true") boolean active) {
+        CategoryResponse category = categoryService.updateCategory(id, name, description, parentId, active);
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật danh mục thành công", category));
+    }
+
+    // Admin API: xóa danh mục chưa được dùng
+    @DeleteMapping("/admin/{id}")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public ResponseEntity<ApiResponse<Void>> deleteCategory(@PathVariable Long id) {
+        categoryService.deleteCategory(id);
+        return ResponseEntity.ok(ApiResponse.success("Đã xóa danh mục", null));
+    }
 }

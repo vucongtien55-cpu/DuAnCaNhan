@@ -18,5 +18,10 @@ public class CheckoutRequest {
     private String paymentMethod;
 
     // Ghi chú đơn hàng cho người bán (nếu có)
+    @jakarta.validation.constraints.Size(max = 500, message = "Ghi chú tối đa 500 ký tự")
     private String note;
+
+    // Mã giảm giá (không bắt buộc)
+    @jakarta.validation.constraints.Size(max = 40, message = "Mã giảm giá tối đa 40 ký tự")
+    private String couponCode;
 }

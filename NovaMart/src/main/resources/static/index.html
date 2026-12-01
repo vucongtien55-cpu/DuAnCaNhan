@@ -5,200 +5,193 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NovaMart - Không gian mua sắm tinh tế từ xưởng chế tác thủ công</title>
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/guest.css">
 </head>
-<body>
+<body class="guest">
     <!-- Site Header -->
     <header class="site-header" id="siteHeader"></header>
 
-    <!-- Hero Section (Exact Replica of Screenshot) -->
-    <section class="hero-section">
-        <div class="container">
-            <div class="hero-grid">
+    <main class="container">
+        <!-- Banner -->
+        <section class="banner">
+            <div class="banner-text">
+                <span class="banner-tag" data-i18n="hero_tag">TUYỂN CHỌN NGHỆ NHÂN & THƯƠNG HIỆU VIỆT</span>
+                <h1 class="banner-title" data-i18n="hero_title">Không gian mua sắm tinh tế từ những xưởng chế tác thủ công.</h1>
+                <p class="banner-desc" data-i18n="hero_desc">Mỗi sản phẩm trên NovaMart đều đến từ những xưởng nghề uy tín, được kiểm định chất lượng nghiêm ngặt và minh bạch nguồn gốc.</p>
+                <div class="banner-actions">
+                    <a href="/products.html" class="btn-hero btn-hero-primary" data-i18n="hero_explore">Khám phá bộ sưu tập</a>
+                    <a href="/seller-apply.html" class="btn-hero btn-hero-ghost" data-i18n="hero_open_shop">Mở gian hàng kinh doanh</a>
+                </div>
+            </div>
+            <div class="banner-media">
+                <img src="https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=1200&q=80" alt="">
+            </div>
+        </section>
+
+        <div class="perks">
+            <div class="perk">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 3 4 6v5c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>
                 <div>
-                    <span class="hero-subtag" data-i18n="hero_tag">TUYỂN CHỌN NGHỆ NHÂN & THƯƠNG HIỆU VIỆT</span>
-                    <h1 class="hero-title" data-i18n="hero_title">Không gian mua sắm tinh tế từ những xưởng chế tác thủ công.</h1>
-                    <p class="hero-description" data-i18n="hero_desc">
-                        Mỗi sản phẩm trên NovaMart đều đến từ những xưởng nghề uy tín, được kiểm định chất lượng nghiêm ngặt và minh bạch nguồn gốc.
-                    </p>
-                    <div class="hero-cta-group">
-                        <a href="/products.html" class="btn-pill-white" data-i18n="hero_explore">Khám phá bộ sưu tập</a>
-                        <a href="/seller-apply.html" class="btn-pill-dark" data-i18n="hero_open_shop">Mở gian hàng kinh doanh</a>
-                    </div>
-                    <div class="hero-trust-badges">
-                        <div>
-                            <div class="trust-badge-title" data-i18n="trust_badge_1_title">100% Chính hãng</div>
-                            <div class="trust-badge-sub" data-i18n="trust_badge_1_sub">Xác thực từ gian hàng</div>
-                        </div>
-                        <div>
-                            <div class="trust-badge-title" data-i18n="trust_badge_2_title">Giao toàn quốc</div>
-                            <div class="trust-badge-sub" data-i18n="trust_badge_2_sub">Kiểm hàng trước COD</div>
-                        </div>
-                        <div>
-                            <div class="trust-badge-title" data-i18n="trust_badge_3_title">Đổi trả 7 ngày</div>
-                            <div class="trust-badge-sub" data-i18n="trust_badge_3_sub">Bảo vệ quyền lợi khách</div>
-                        </div>
-                    </div>
+                    <div class="perk-title" data-i18n="trust_badge_1_title">100% Chính hãng</div>
+                    <div class="perk-sub" data-i18n="trust_badge_1_sub">Xác thực từ gian hàng</div>
                 </div>
-
-                <div class="hero-image-wrapper">
-                    <img src="https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=1000&q=80" 
-                         alt="NovaMart Artisanal Crafts" 
-                         class="hero-art-img">
+            </div>
+            <div class="perk">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 6h11v10H3zM14 9h4l3 3v4h-7z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/></svg>
+                <div>
+                    <div class="perk-title" data-i18n="trust_badge_2_title">Giao toàn quốc</div>
+                    <div class="perk-sub" data-i18n="trust_badge_2_sub">Kiểm hàng trước COD</div>
+                </div>
+            </div>
+            <div class="perk">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4h4"/></svg>
+                <div>
+                    <div class="perk-title" data-i18n="trust_badge_3_title">Đổi trả 7 ngày</div>
+                    <div class="perk-sub" data-i18n="trust_badge_3_sub">Bảo vệ quyền lợi khách</div>
                 </div>
             </div>
         </div>
-    </section>
 
-    <!-- Floating Search Bar -->
-    <div class="container search-bar-floating-wrapper">
-        <div class="search-bar-card">
-            <div class="search-input-group">
-                <span class="search-input-icon">🔍</span>
-                <input type="text" 
-                       id="searchInput" 
-                       class="search-input-field" 
-                       placeholder="Tìm kiếm sản phẩm gốm, đồ da, tai nghe, ấm trà..."
-                       data-i18n-placeholder="search_placeholder">
+        <!-- Danh mục -->
+        <section class="home-section">
+            <div class="section-header-row">
+                <h2 class="section-title-main">Danh mục sản phẩm</h2>
+                <a href="/products.html" class="view-all-link"><span data-i18n="view_all">Xem tất cả</span> →</a>
             </div>
-            <button class="btn-search-primary" onclick="handleSearch()" data-i18n="search_btn">Tìm kiếm</button>
-            <div class="search-quick-tags">
-                <span data-i18n="search_suggestions">Gợi ý:</span>
-                <span class="search-tag-pill" onclick="searchKeyword('Ấm trà cát')">Ấm trà cát</span>
-                <span class="search-tag-pill" onclick="searchKeyword('Túi da veg-tan')">Túi da veg-tan</span>
-                <span class="search-tag-pill" onclick="searchKeyword('Tai nghe audiophile')">Tai nghe audiophile</span>
-            </div>
-        </div>
-    </div>
+            <div class="category-tiles" id="categoriesContainer"></div>
+        </section>
 
-    <!-- Trending Categories Section -->
-    <section class="section-block" style="padding-top: 70px;">
-        <div class="container">
+        <!-- Ba khối sản phẩm: khối không có dữ liệu được ẩn đi -->
+        <section class="home-section" id="featuredSection" hidden>
             <div class="section-header-row">
                 <div>
-                    <div class="section-eyebrow" data-i18n="popular_categories_eyebrow">DANH MỤC THỊNH HÀNH</div>
-                    <h2 class="section-title-main" data-i18n="popular_categories_title">Khám phá theo chuyên mục</h2>
+                    <h2 class="section-title-main">Sản phẩm nổi bật</h2>
+                    <p class="section-sub">Đang có giá ưu đãi</p>
                 </div>
-                <a href="/products.html" class="view-all-link">
-                    <span data-i18n="view_all">Xem tất cả</span> →
-                </a>
+                <a href="/products.html" class="view-all-link"><span data-i18n="view_all">Xem tất cả</span> →</a>
             </div>
+            <div class="product-grid" id="featuredGrid"></div>
+        </section>
 
-            <div class="categories-grid" id="categoriesContainer">
-                <!-- Dynamically loaded categories -->
-                <div class="category-card" onclick="location.href='/products.html'">
-                    <span class="category-card-count">ĐANG TẢI...</span>
-                    <h3 class="category-card-name">Danh mục sản phẩm</h3>
-                    <p class="category-card-desc">Đang nạp dữ liệu từ hệ thống...</p>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Featured Products Section -->
-    <section class="section-block" style="background-color: var(--bg-white);">
-        <div class="container">
+        <section class="home-section" id="topRatedSection" hidden>
             <div class="section-header-row">
                 <div>
-                    <div class="section-eyebrow" data-i18n="featured_products_eyebrow">BỘ SƯU TẬP TIÊU BIỂU</div>
-                    <h2 class="section-title-main" data-i18n="featured_products_title">Tác phẩm thủ công tuyển chọn</h2>
+                    <h2 class="section-title-main">Được đánh giá cao</h2>
+                    <p class="section-sub">Người mua chấm điểm sau khi nhận hàng</p>
                 </div>
-                <a href="/products.html" class="view-all-link">
-                    <span data-i18n="view_all">Xem tất cả</span> →
-                </a>
+                <a href="/products.html" class="view-all-link"><span data-i18n="view_all">Xem tất cả</span> →</a>
             </div>
+            <div class="product-grid" id="topRatedGrid"></div>
+        </section>
 
-            <div class="products-grid" id="featuredProductsContainer">
-                <!-- Dynamically loaded products -->
+        <section class="home-section">
+            <div class="section-header-row">
+                <h2 class="section-title-main">Sản phẩm mới</h2>
+                <a href="/products.html" class="view-all-link"><span data-i18n="view_all">Xem tất cả</span> →</a>
             </div>
-        </div>
-    </section>
+            <div class="product-grid" id="newGrid">
+                <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+            </div>
+        </section>
+
+        <section class="home-section" id="shopsSection" hidden>
+            <div class="section-header-row">
+                <h2 class="section-title-main">Gian hàng nổi bật</h2>
+            </div>
+            <div class="shop-tiles" id="shopTiles"></div>
+        </section>
+    </main>
 
     <!-- Site Footer -->
     <footer class="site-footer" id="siteFooter"></footer>
 
     <!-- Scripts -->
+    <script src="/js/i18n-en.js"></script>
     <script src="/js/translations.js"></script>
     <script src="/js/api.js"></script>
     <script src="/js/navbar.js"></script>
+    <script src="/js/guest.js"></script>
     <script>
-        function searchKeyword(keyword) {
-            window.location.href = `/products.html?search=${encodeURIComponent(keyword)}`;
-        }
+        const SECTION_SIZE = 8;
 
-        function handleSearch() {
-            const query = document.getElementById('searchInput').value.trim();
-            if (query) {
-                searchKeyword(query);
-            }
-        }
+        const svg = path => `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+        const CATEGORY_ICONS = {
+            'thoi-trang-phu-kien': svg('<path d="m8 4-5 3 2 4 2-1v10h10V10l2 1 2-4-5-3c-.5 1.5-2 2.5-4 2.5S8.5 5.5 8 4z"/>'),
+            'dien-tu-cong-nghe': svg('<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/>'),
+            'nha-cua-doi-song': svg('<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>')
+        };
+        const CATEGORY_ICON_DEFAULT = svg('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/>');
 
-        document.getElementById('searchInput').addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') handleSearch();
-        });
-
-        // Load Categories from API
         async function loadCategories() {
+            const container = document.getElementById('categoriesContainer');
             try {
-                const res = await apiRequest('/categories');
-                const container = document.getElementById('categoriesContainer');
-                if (res && res.data && res.data.length > 0) {
-                    container.innerHTML = res.data.map(cat => `
-                        <div class="category-card" onclick="location.href='/products.html?categoryId=${cat.id}'">
-                            <span class="category-card-count">CHUYÊN MỤC</span>
-                            <h3 class="category-card-name">${escapeHtml(cat.name)}</h3>
-                            <p class="category-card-desc">${escapeHtml(cat.description || 'Tuyển chọn từ những nghệ nhân tâm huyết nhất.')}</p>
-                        </div>
-                    `).join('');
-                }
+                const categories = (await apiRequest('/categories')).data.filter(c => !c.parentId);
+                container.innerHTML = categories.map(c => `
+                    <a class="category-tile" href="/products.html?categoryId=${Number(c.id)}">
+                        <span class="category-icon">${CATEGORY_ICONS[c.slug] || CATEGORY_ICON_DEFAULT}</span>
+                        <span>
+                            <span class="category-name" data-no-i18n style="display: block;">${escapeHtml(c.name)}</span>
+                            <span class="category-desc" data-no-i18n>${escapeHtml(c.description || '')}</span>
+                        </span>
+                    </a>
+                `).join('') || '<div class="empty-note">Chưa có danh mục nào.</div>';
             } catch (e) {
-                console.error("Error loading categories:", e);
+                container.innerHTML = '<div class="empty-note">Không tải được danh mục. Vui lòng tải lại trang.</div>';
             }
         }
 
-        // Load Featured Products from API
-        async function loadFeaturedProducts() {
+        function showSection(sectionId, gridId, products) {
+            if (!products.length) return;
+            document.getElementById(gridId).innerHTML = products.slice(0, SECTION_SIZE).map(productCard).join('');
+            document.getElementById(sectionId).hidden = false;
+        }
+
+        // Gian hàng có nhiều sản phẩm nhất trong số sản phẩm vừa tải
+        function showShops(products) {
+            const shops = new Map();
+            products.forEach(p => {
+                const shop = shops.get(p.shopId) || { id: p.shopId, name: p.shopName, count: 0 };
+                shop.count++;
+                shops.set(p.shopId, shop);
+            });
+            if (!shops.size) return;
+            document.getElementById('shopTiles').innerHTML = [...shops.values()]
+                .sort((a, b) => b.count - a.count)
+                .slice(0, 6)
+                .map(s => `
+                    <a class="shop-tile" href="/shop.html?id=${Number(s.id)}">
+                        <div class="shop-mark" data-no-i18n>${escapeHtml(s.name.charAt(0).toUpperCase())}</div>
+                        <div class="shop-name" data-no-i18n>${escapeHtml(s.name)}</div>
+                        <div class="shop-count">${s.count} sản phẩm</div>
+                    </a>
+                `).join('');
+            document.getElementById('shopsSection').hidden = false;
+        }
+
+        // API công khai chỉ sắp xếp theo mới nhất và theo giá, nên các khối được chọn từ 100 sản phẩm mới nhất
+        async function loadProducts() {
+            const newGrid = document.getElementById('newGrid');
             try {
-                const res = await apiRequest('/products?size=8');
-                const container = document.getElementById('featuredProductsContainer');
-                if (res && res.data && res.data.content && res.data.content.length > 0) {
-                    container.innerHTML = res.data.content.map(p => {
-                        const img = (p.imageUrls && p.imageUrls.length > 0) ? p.imageUrls[0] : 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=600&q=80';
-                        return `
-                            <div class="product-card">
-                                <div class="product-card-img-wrap" onclick="location.href='/product-detail.html?id=${p.id}'" style="cursor: pointer;">
-                                    <img src="${safeImageUrl(img)}" alt="${escapeHtml(p.name)}" class="product-card-img">
-                                    <span class="product-card-badge">${escapeHtml(p.categoryName || 'Thủ công')}</span>
-                                </div>
-                                <div class="product-card-body">
-                                    <div class="product-card-shop">${escapeHtml(p.shopName)}</div>
-                                    <h4 class="product-card-title">
-                                        <a href="/product-detail.html?id=${p.id}">${escapeHtml(p.name)}</a>
-                                    </h4>
-                                    <div class="product-card-price-row">
-                                        <div class="product-card-price">${formatPrice(p.minPrice)}</div>
-                                        <a href="/product-detail.html?id=${p.id}" class="btn-card-buy">Xem chi tiết</a>
-                                    </div>
-                                </div>
-                            </div>
-                        `;
-                    }).join('');
-                } else {
-                    container.innerHTML = `
-                        <div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-muted);">
-                            Chưa có sản phẩm nào được đăng bán. Mời các nghệ nhân đăng ký mở gian hàng!
-                        </div>
-                    `;
-                }
+                const products = (await apiRequest('/products?size=100')).data.content;
+                newGrid.innerHTML = products.slice(0, SECTION_SIZE).map(productCard).join('')
+                    || '<div class="empty-note">Chưa có sản phẩm nào được đăng bán. Mời các nghệ nhân đăng ký mở gian hàng!</div>';
+
+                showSection('featuredSection', 'featuredGrid', products
+                    .filter(p => discountPercent(p) > 0 && !isSoldOut(p))
+                    .sort((a, b) => discountPercent(b) - discountPercent(a)));
+                showSection('topRatedSection', 'topRatedGrid', products
+                    .filter(p => p.reviewCount > 0 && p.averageRating >= 4)
+                    .sort((a, b) => b.averageRating - a.averageRating || b.reviewCount - a.reviewCount));
+                showShops(products);
             } catch (e) {
-                console.error("Error loading products:", e);
+                newGrid.innerHTML = '<div class="empty-note">Không tải được sản phẩm. Vui lòng tải lại trang.</div>';
             }
         }
 
         document.addEventListener('DOMContentLoaded', () => {
             loadCategories();
-            loadFeaturedProducts();
+            loadProducts();
         });
     </script>
 </body>
 </html>
-

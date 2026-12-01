@@ -5,12 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Quản lý kho hàng - Kênh Người Bán</title>
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/admin.css">
     <style>
         .inventory-card {
             background: var(--bg-white);
             border: 1px solid var(--border-color);
             border-radius: var(--radius-lg);
-            overflow: hidden;
+            overflow-x: auto;
             margin-top: 24px;
         }
         .data-table {
@@ -33,14 +34,11 @@
         }
     </style>
 </head>
-<body>
-    <header class="site-header" id="siteHeader"></header>
-
-    <div class="container section-block">
+<body class="admin" data-panel="seller">
+    <div class="container">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
             <div>
-                <a href="/seller-dashboard.html" style="font-size: 13px; color: var(--text-muted);">← Quay lại Dashboard</a>
-                <h1 style="font-size: 26px; font-weight: 800; margin-top: 4px;" data-i18n="inventory_manage">Quản lý kho hàng & Tồn kho</h1>
+                <h1 style="font-size: 26px; font-weight: 800; ">Quản lý kho hàng & Tồn kho</h1>
             </div>
             <div>
                 <button class="btn btn-outline btn-sm" onclick="loadInventoryTable()">🔄 Làm mới</button>
@@ -100,11 +98,11 @@
         </div>
     </div>
 
-    <footer class="site-footer" id="siteFooter"></footer>
-
+    <script src="/js/i18n-en.js"></script>
     <script src="/js/translations.js"></script>
     <script src="/js/api.js"></script>
     <script src="/js/navbar.js"></script>
+    <script src="/js/admin-layout.js"></script>
     <script>
         let currentAdjustVariantId = null;
 
@@ -139,6 +137,14 @@
                         return;
                     }
 
+                    // Số giữ chỗ và thời điểm cập nhật lấy từ bản ghi kho thật của từng biến thể
+                    await Promise.all(rows.map(async row => {
+                        const stock = (await apiRequest(`/seller/inventory/variants/${row.variantId}`, 'GET', null, true)).data;
+                        row.stockAvailable = stock.quantityAvailable;
+                        row.reserved = stock.quantityReserved;
+                        row.updatedAt = stock.updatedAt;
+                    }));
+
                     tbody.innerHTML = rows.map(r => `
                         <tr>
                             <td>
@@ -151,8 +157,8 @@
                                     ${r.stockAvailable}
                                 </strong>
                             </td>
-                            <td><span class="badge badge-info">Giữ chỗ đơn</span></td>
-                            <td><span style="font-size: 12px; color: var(--text-muted);">Vừa cập nhật</span></td>
+                            <td><span class="badge badge-info">${r.reserved}</span></td>
+                            <td><span style="font-size: 12px; color: var(--text-muted);">${formatDate(r.updatedAt)}</span></td>
                             <td>
                                 <button class="btn btn-outline btn-sm" onclick="openAdjustModal(${r.variantId}, this.dataset.title)" data-title="${escapeHtml(r.variantName)} (${escapeHtml(r.sku)})">
                                     ± Nhập/Xuất kho
@@ -217,7 +223,7 @@
                                 ${res.data.map(h => `
                                     <tr>
                                         <td>${formatDate(h.createdAt)}</td>
-                                        <td><span class="badge badge-dark">${escapeHtml(h.transactionType)}</span></td>
+                                        <td><span class="badge badge-dark">${escapeHtml(statusLabel('stock', h.transactionType))}</span></td>
                                         <td style="font-weight: 700; color: ${h.changeQuantity > 0 ? 'var(--success)' : 'var(--danger)'};">
                                             ${h.changeQuantity > 0 ? '+' : ''}${h.changeQuantity}
                                         </td>

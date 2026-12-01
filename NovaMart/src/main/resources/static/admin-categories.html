@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Quản lý danh mục sản phẩm - Admin Portal</title>
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/admin.css">
     <style>
         .category-table-card {
             background: var(--bg-white);
@@ -33,14 +34,11 @@
         }
     </style>
 </head>
-<body>
-    <header class="site-header" id="siteHeader"></header>
-
-    <div class="container section-block">
+<body class="admin">
+    <div class="container">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
             <div>
-                <a href="/admin-dashboard.html" style="font-size: 13px; color: var(--text-muted);">← Quay lại Admin Dashboard</a>
-                <h1 style="font-size: 26px; font-weight: 800; margin-top: 4px;">Danh mục sản phẩm</h1>
+                <h1 style="font-size: 26px; font-weight: 800; ">Danh mục sản phẩm</h1>
             </div>
             <div>
                 <button class="btn btn-primary" onclick="openAddCategoryModal()">+ Thêm danh mục mới</button>
@@ -56,10 +54,11 @@
                         <th>Danh mục cha</th>
                         <th>Mô tả chuyên mục</th>
                         <th>Trạng thái</th>
+                        <th>Thao tác</th>
                     </tr>
                 </thead>
                 <tbody id="categoriesTbody">
-                    <tr><td colspan="5" style="text-align: center; padding: 40px;">Đang tải danh mục...</td></tr>
+                    <tr><td colspan="6" style="text-align: center; padding: 40px;">Đang tải danh mục...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -69,7 +68,7 @@
     <div id="categoryModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center;">
         <div style="background: white; padding: 36px; border-radius: var(--radius-lg); width: 100%; max-width: 500px; box-shadow: var(--shadow-lg);">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                <h3 style="font-size: 18px; font-weight: 800;">Tạo danh mục sản phẩm mới</h3>
+                <h3 style="font-size: 18px; font-weight: 800;" id="categoryModalTitle">Tạo danh mục sản phẩm mới</h3>
                 <button onclick="closeCategoryModal()" style="background: none; border: none; font-size: 20px; cursor: pointer;">✕</button>
             </div>
 
@@ -99,11 +98,11 @@
         </div>
     </div>
 
-    <footer class="site-footer" id="siteFooter"></footer>
-
+    <script src="/js/i18n-en.js"></script>
     <script src="/js/translations.js"></script>
     <script src="/js/api.js"></script>
     <script src="/js/navbar.js"></script>
+    <script src="/js/admin-layout.js"></script>
     <script>
         let allCategories = [];
 
@@ -116,7 +115,7 @@
             const tbody = document.getElementById('categoriesTbody');
 
             try {
-                const res = await apiRequest('/categories');
+                const res = await apiRequest('/categories/admin/all', 'GET', null, true);
                 if (res && res.data && res.data.length > 0) {
                     allCategories = res.data;
                     tbody.innerHTML = res.data.map(c => `
@@ -125,23 +124,70 @@
                             <td><code>/${escapeHtml(c.slug)}</code></td>
                             <td>${c.parentName ? `<span class="badge badge-dark">${escapeHtml(c.parentName)}</span>` : '<span style="color: var(--text-muted);">Gốc</span>'}</td>
                             <td style="color: var(--text-muted); font-size: 13px;">${escapeHtml(c.description || '-')}</td>
-                            <td><span class="badge badge-success">HOẠT ĐỘNG</span></td>
+                            <td><span class="badge badge-${c.active ? 'success' : 'dark'}">${c.active ? 'HOẠT ĐỘNG' : 'Đang ẩn'}</span></td>
+                            <td>
+                                <button class="btn btn-outline btn-sm" onclick="editCategory(${c.id})">Sửa</button>
+                                <button class="btn btn-outline btn-sm" onclick="toggleCategory(${c.id})">${c.active ? 'Ẩn' : 'Hiện'}</button>
+                                <button class="btn btn-outline btn-sm" style="color: var(--danger);" onclick="deleteCategory(${c.id})">Xóa</button>
+                            </td>
                         </tr>
                     `).join('');
                 } else {
-                    tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 40px; color: var(--text-muted);">Chưa có danh mục nào.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 40px; color: var(--text-muted);">Chưa có danh mục nào.</td></tr>';
                 }
             } catch (e) {
-                tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--danger);">${escapeHtml(e.message)}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--danger);">${escapeHtml(e.message)}</td></tr>`;
             }
         }
 
-        function openAddCategoryModal() {
+        let editingCategoryId = null;
+
+        function openAddCategoryModal(category = null) {
+            editingCategoryId = category ? category.id : null;
             document.getElementById('createCategoryForm').reset();
+            document.getElementById('categoryModalTitle').innerText = category ? 'Sửa danh mục' : 'Tạo danh mục sản phẩm mới';
             const select = document.getElementById('catParent');
-            select.innerHTML = '<option value="">-- Là danh mục gốc (không có cha) --</option>' + 
-                allCategories.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+            select.innerHTML = '<option value="">-- Là danh mục gốc (không có cha) --</option>' +
+                allCategories.filter(c => !category || c.id !== category.id)
+                    .map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+            if (category) {
+                document.getElementById('catName').value = category.name;
+                document.getElementById('catDescription').value = category.description || '';
+                select.value = category.parentId || '';
+            }
             document.getElementById('categoryModal').style.display = 'flex';
+        }
+
+        function categoryQuery(id, category) {
+            const params = new URLSearchParams({ name: category.name, description: category.description || '', active: category.active });
+            if (category.parentId) params.set('parentId', category.parentId);
+            return `/categories/admin/${id}?${params}`;
+        }
+
+        function editCategory(id) {
+            openAddCategoryModal(allCategories.find(c => c.id === id));
+        }
+
+        async function toggleCategory(id) {
+            const category = allCategories.find(c => c.id === id);
+            try {
+                await apiRequest(categoryQuery(id, { ...category, active: !category.active }), 'PUT', null, true);
+                showToast('Đã cập nhật danh mục!', 'success');
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+            loadCategories();
+        }
+
+        async function deleteCategory(id) {
+            if (!await askConfirm('Bạn có chắc muốn xóa danh mục này?')) return;
+            try {
+                await apiRequest(`/categories/admin/${id}`, 'DELETE', null, true);
+                showToast('Đã xóa danh mục', 'success');
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+            loadCategories();
         }
 
         function closeCategoryModal() {
@@ -163,8 +209,14 @@
             if (parentId) query += `&parentId=${parentId}`;
 
             try {
-                await apiRequest(query, 'POST', null, true);
-                showToast('Tạo danh mục thành công!', 'success');
+                if (editingCategoryId) {
+                    const active = allCategories.find(c => c.id === editingCategoryId).active;
+                    await apiRequest(categoryQuery(editingCategoryId, { name, description, parentId, active }), 'PUT', null, true);
+                    showToast('Đã cập nhật danh mục!', 'success');
+                } else {
+                    await apiRequest(query, 'POST', null, true);
+                    showToast('Tạo danh mục thành công!', 'success');
+                }
                 closeCategoryModal();
                 loadCategories();
             } catch (err) {

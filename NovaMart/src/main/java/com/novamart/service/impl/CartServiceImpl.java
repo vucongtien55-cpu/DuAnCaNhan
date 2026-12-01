@@ -100,7 +100,11 @@ public class CartServiceImpl implements CartService {
             throw new BadRequestException("Bạn không có quyền sửa giỏ hàng này");
         }
 
-        if (quantity <= 0) {
+        if (quantity < 0) {
+            throw new BadRequestException("Số lượng không được âm");
+        }
+        // 0 nghĩa là bỏ món khỏi giỏ (nút "-" khi còn 1)
+        if (quantity == 0) {
             cartItemRepository.delete(item);
         } else {
             Inventory inventory = inventoryRepository.findByVariantId(item.getVariant().getId()).orElse(null);

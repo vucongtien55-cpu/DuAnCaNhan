@@ -28,16 +28,37 @@ public class AuthController {
             @Valid @RequestBody com.novamart.dto.request.ForgotPasswordRequest request,
             HttpServletRequest httpRequest) {
         String code = passwordResetService.requestCode(request, httpRequest.getRemoteAddr());
-        // CHẾ ĐỘ DEMO: trả mã về giao diện. Ai thấy mã là đổi được mật khẩu tài khoản đó,
-        // nên phải bật cờ VÀ request đến từ chính máy đang chạy ứng dụng.
-        // Có header chuyển tiếp nghĩa là đi qua reverse proxy: người gọi thật có thể ở máy khác
+        return ResponseEntity.ok(ApiResponse.success("Mã xác minh đã được gửi.", demoData(code, httpRequest)));
+    }
+
+    // CHẾ ĐỘ DEMO: trả mã về giao diện. Ai thấy mã là làm được việc của chủ tài khoản,
+    // nên phải bật cờ VÀ request đến từ chính máy đang chạy ứng dụng.
+    // Có header chuyển tiếp nghĩa là đi qua reverse proxy: người gọi thật có thể ở máy khác
+    private java.util.Map<String, Object> demoData(String code, HttpServletRequest httpRequest) {
         boolean proxied = httpRequest.getHeader("X-Forwarded-For") != null
                 || httpRequest.getHeader("Forwarded") != null
                 || httpRequest.getHeader("X-Real-IP") != null;
-        Object data = showResetCode && !proxied && isLoopback(httpRequest.getRemoteAddr())
+        return showResetCode && !proxied && isLoopback(httpRequest.getRemoteAddr())
                 ? java.util.Map.of("devCode", code)
                 : null;
-        return ResponseEntity.ok(ApiResponse.success("Mã xác minh đã được gửi.", data));
+    }
+
+    @Autowired
+    private com.novamart.service.RegistrationVerificationService verificationService;
+
+    // Public API: xác minh tài khoản mới bằng mã
+    @PostMapping("/verify-email")
+    public ResponseEntity<ApiResponse<Object>> verifyEmail(@RequestBody java.util.Map<String, String> body) {
+        verificationService.verify(body.get("email"), String.valueOf(body.get("code")));
+        return ResponseEntity.ok(ApiResponse.success("Xác minh tài khoản thành công", null));
+    }
+
+    // Public API: gửi lại mã xác minh tài khoản
+    @PostMapping("/resend-verification")
+    public ResponseEntity<ApiResponse<Object>> resendVerification(@RequestBody java.util.Map<String, String> body,
+                                                                  HttpServletRequest httpRequest) {
+        String code = verificationService.issueCode(body.get("email"), httpRequest.getRemoteAddr());
+        return ResponseEntity.ok(ApiResponse.success("Mã xác minh đã được gửi.", demoData(code, httpRequest)));
     }
 
     @org.springframework.beans.factory.annotation.Value("${app.password-reset.show-code:false}")
@@ -77,9 +98,24 @@ public class AuthController {
 
     // Public API: Đăng ký tài khoản Khách hàng mới (ROLE_CUSTOMER)
     @PostMapping("/register")
-    public ResponseEntity<ApiResponse<String>> register(@Valid @RequestBody RegisterRequest request) {
+    public ResponseEntity<ApiResponse<Object>> register(@Valid @RequestBody RegisterRequest request,
+                                                        HttpServletRequest httpRequest) {
         String result = authService.register(request);
-        return ResponseEntity.ok(ApiResponse.success(result, null));
+        if (!verificationService.isRequired()) {
+            return ResponseEntity.ok(ApiResponse.success(result, null));
+        }
+        java.util.Map<String, Object> data = new java.util.HashMap<>();
+        data.put("verificationRequired", true);
+        try {
+            java.util.Map<String, Object> demo = demoData(
+                    verificationService.issueCode(request.getEmail(), httpRequest.getRemoteAddr()), httpRequest);
+            if (demo != null) {
+                data.putAll(demo);
+            }
+        } catch (com.novamart.exception.TooManyRequestsException e) {
+            // Tài khoản đã tạo xong; người dùng bấm "Gửi lại mã" sau
+        }
+        return ResponseEntity.ok(ApiResponse.success(result, data));
     }
 
     // Public API: Đăng nhập lấy JWT Access Token

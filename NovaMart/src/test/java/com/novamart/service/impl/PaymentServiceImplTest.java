@@ -79,6 +79,45 @@ class PaymentServiceImplTest {
         assertEquals(money(300), payment.getRefundAmount());
     }
 
+    private static ShopOrder received(String status, long subtotal) {
+        ShopOrder shopOrder = part(status, subtotal);
+        shopOrder.setPaymentReceivedAt(java.time.LocalDateTime.now());
+        return shopOrder;
+    }
+
+    @Test
+    void bankTransferIsPaidOnlyAfterEveryActiveShopReceivedItsPart() {
+        Payment payment = payment("MOCK_ONLINE", "PENDING");
+
+        sync(received("PENDING", 100), part("PENDING", 200));
+        assertEquals("PENDING", payment.getStatus());
+
+        sync(received("PENDING", 100), received("PENDING", 200));
+        assertEquals("SUCCESS", payment.getStatus());
+        assertEquals(money(300), payment.getAmount());
+    }
+
+    @Test
+    void cancellingAParcelThatAlreadyReceivedMoneyRequiresARefund() {
+        Payment payment = payment("MOCK_ONLINE", "PENDING");
+
+        sync(received("CANCELLED", 100), part("CANCELLED", 200));
+
+        assertEquals("REFUND_PENDING", payment.getStatus());
+        assertEquals(money(100), payment.getRefundAmount());
+    }
+
+    @Test
+    void refundForACancelledParcelIsKeptWhenTheRestIsPaid() {
+        Payment payment = payment("MOCK_ONLINE", "PENDING");
+
+        sync(received("CANCELLED", 100), received("PENDING", 200));
+
+        assertEquals("PARTIAL_REFUND", payment.getStatus());
+        assertEquals(money(100), payment.getRefundAmount());
+        assertEquals(money(300), payment.getAmount());
+    }
+
     @Test
     void codCannotBeCollectedForCancelledOrderOrTwice() {
         when(orderRepository.findByIdWithLock(1L)).thenReturn(Optional.of(order));

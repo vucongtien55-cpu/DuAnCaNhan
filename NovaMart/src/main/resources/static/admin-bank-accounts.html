@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xác minh tài khoản ngân hàng - Admin Portal</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body class="admin">
+    <main class="container">
+        <h1>Xác minh tài khoản ngân hàng</h1>
+        <p class="page-sub">Chỉ duyệt khi sao kê tài khoản của sàn có giao dịch ĐẾN TỪ ĐÚNG tài khoản của shop, nội dung đúng mã. Không thấy rõ người chuyển thì từ chối.</p>
+        <div class="admin-filters">
+            <select id="statusFilter" class="form-control" onchange="loadAccounts()" aria-label="Trạng thái">
+                <option value="PENDING">Chờ duyệt</option>
+                <option value="VERIFIED">Đã xác minh</option>
+                <option value="UNVERIFIED">Chưa xác minh</option>
+                <option value="REJECTED">Bị từ chối</option>
+            </select>
+        </div>
+        <div id="accountList">Đang tải...</div>
+    </main>
+
+    <script src="/js/i18n-en.js"></script>
+    <script src="/js/translations.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/navbar.js"></script>
+    <script src="/js/admin-layout.js"></script>
+    <script>
+        const ACTIONS = { CHANGED: 'Đổi tài khoản', REMOVED: 'Xóa tài khoản', SUBMITTED: 'Gửi duyệt', APPROVED: 'Duyệt', REJECTED: 'Từ chối', REVOKED: 'Vô hiệu' };
+
+        function accountCard(a) {
+            const id = Number(a.shopId);
+            return `
+                <section class="panel">
+                    <h2 style="font-size: 17px; margin-bottom: 8px;" data-no-i18n>${escapeHtml(a.shopName)}</h2>
+                    <p data-no-i18n><strong>${escapeHtml(a.bankName || '-')}</strong> · ${escapeHtml(a.accountNumber || '-')} · ${escapeHtml(a.accountName || '-')}</p>
+                    ${a.verificationCode ? `<p style="margin-top: 4px;"><span>Mã cần thấy trong nội dung:</span> <strong data-no-i18n>${escapeHtml(a.verificationCode)}</strong></p>` : ''}
+                    ${a.note ? `<p style="color: var(--danger);" data-no-i18n>${escapeHtml(a.note)}</p>` : ''}
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0;">
+                        ${a.status === 'PENDING' ? `
+                            <button type="button" class="btn btn-primary btn-sm" onclick="approve(${id})">Duyệt</button>
+                            <button type="button" class="btn btn-outline btn-sm" onclick="refuse(${id}, 'reject')">Từ chối</button>` : ''}
+                        ${a.status === 'VERIFIED' ? `<button type="button" class="btn btn-outline btn-sm" onclick="refuse(${id}, 'revoke')">Vô hiệu tài khoản</button>` : ''}
+                    </div>
+                    <div class="admin-table-card">
+                        <table class="admin-table">
+                            <thead><tr><th>Thời gian</th><th>Thao tác</th><th>Tài khoản</th><th>Người thực hiện</th></tr></thead>
+                            <tbody>${(a.history || []).map(h => `
+                                <tr>
+                                    <td>${formatDate(h.createdAt)}</td>
+                                    <td>${escapeHtml(ACTIONS[h.action] || h.action)}</td>
+                                    <td data-no-i18n>${escapeHtml(h.bankName || '')} ${escapeHtml(h.accountNumber || '')}</td>
+                                    <td data-no-i18n>${escapeHtml(h.actorEmail)}<div class="muted">${escapeHtml(h.ipAddress || '')}</div></td>
+                                </tr>`).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>`;
+        }
+
+        async function loadAccounts() {
+            const list = document.getElementById('accountList');
+            try {
+                const status = document.getElementById('statusFilter').value;
+                const accounts = (await apiRequest(`/admin/bank-accounts?status=${status}`, 'GET', null, true)).data;
+                list.innerHTML = accounts.map(accountCard).join('') || '<section class="panel">Không có tài khoản nào.</section>';
+            } catch (e) {
+                list.innerHTML = `<section class="panel">${escapeHtml(e.message)}</section>`;
+            }
+        }
+
+        async function act(path, successText) {
+            try {
+                await apiRequest(path, 'PATCH', null, true);
+                showToast(successText, 'success');
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+            loadAccounts();
+        }
+
+        async function approve(shopId) {
+            if (!await askConfirm('Bạn đã thấy giao dịch xác minh đúng tài khoản và đúng mã trong sao kê?')) return;
+            act(`/admin/bank-accounts/${shopId}/approve`, 'Đã xác minh tài khoản');
+        }
+
+        async function refuse(shopId, action) {
+            const reason = await askText('Nhập lý do:');
+            if (!reason) return;
+            act(`/admin/bank-accounts/${shopId}/${action}?reason=${encodeURIComponent(reason)}`, 'Đã cập nhật');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (isLoggedIn() && hasRole('ROLE_ADMIN')) loadAccounts();
+        });
+    </script>
+</body>
+</html>

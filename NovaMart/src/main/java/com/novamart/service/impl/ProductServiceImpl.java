@@ -46,9 +46,16 @@ public class ProductServiceImpl implements ProductService {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired
+    private com.novamart.service.NotificationService notificationService;
+
+    @Autowired
+    private com.novamart.repository.ReviewRepository reviewRepository;
+
     @Override
-    public Page<ProductResponse> getActiveProducts(Pageable pageable) {
-        return productRepository.findByStatusAndShop_Status("ACTIVE", "ACTIVE", pageable)
+    public Page<ProductResponse> getActiveProducts(
+            org.springframework.data.jpa.domain.Specification<Product> filter, Pageable pageable) {
+        return productRepository.findAll(filter, pageable)
                 .map(this::mapToResponse);
     }
 
@@ -92,58 +99,146 @@ public class ProductServiceImpl implements ProductService {
         Product savedProduct = productRepository.save(product);
 
         // 2. Lưu danh sách ảnh sản phẩm
-        if (request.getImageUrls() != null && !request.getImageUrls().isEmpty()) {
-            int order = 0;
-            for (String imgUrl : request.getImageUrls()) {
-                ProductImage image = ProductImage.builder()
-                        .product(savedProduct)
-                        .imageUrl(imgUrl)
-                        .isPrimary(order == 0) // Ảnh đầu tiên làm ảnh chính
-                        .displayOrder(order++)
-                        .build();
-                productImageRepository.save(image);
-            }
-        }
+        saveImages(savedProduct, request.getImageUrls());
 
         // 3. Lưu biến thể và khởi tạo bản ghi kho hàng (Inventory) tương ứng
         for (CreateProductRequest.VariantRequest vReq : request.getVariants()) {
-            if (variantRepository.existsBySku(vReq.getSku())) {
-                throw new BadRequestException("Mã SKU " + vReq.getSku() + " đã tồn tại trên hệ thống!");
-            }
-
-            ProductVariant variant = ProductVariant.builder()
-                    .product(savedProduct)
-                    .sku(vReq.getSku())
-                    .variantName(vReq.getVariantName())
-                    .price(vReq.getPrice())
-                    .compareAtPrice(vReq.getCompareAtPrice())
-                    .active(true)
-                    .build();
-            ProductVariant savedVariant = variantRepository.save(variant);
-
-            // Khởi tạo số lượng kho ban đầu
-            Inventory inventory = Inventory.builder()
-                    .variant(savedVariant)
-                    .quantityAvailable(vReq.getInitialStock())
-                    .quantityReserved(0)
-                    .build();
-            inventoryRepository.save(inventory);
-
-            // Ghi lịch sử biến động kho ban đầu nếu có tồn kho khởi tạo
-            if (vReq.getInitialStock() > 0) {
-                InventoryTransaction tx = InventoryTransaction.builder()
-                        .variant(savedVariant)
-                        .changeQuantity(vReq.getInitialStock())
-                        .transactionType("RESTOCK")
-                        .referenceType("INITIAL")
-                        .note("Khởi tạo tồn kho ban đầu khi tạo sản phẩm")
-                        .createdBy(seller)
-                        .build();
-                transactionRepository.save(tx);
-            }
+            addVariant(savedProduct, vReq, seller);
         }
 
         return mapToResponse(savedProduct);
+    }
+
+    @Override
+    @Transactional
+    public ProductResponse updateProduct(String sellerEmail, Long productId, CreateProductRequest request) {
+        User seller = userRepository.findByEmail(sellerEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản"));
+        Product product = findOwnProduct(seller, productId);
+        if (!"ACTIVE".equals(product.getShop().getStatus())) {
+            throw new BadRequestException("Gian hàng của bạn chưa được duyệt hoặc đang bị khóa!");
+        }
+        Category category = categoryRepository.findById(request.getCategoryId())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục"));
+
+        long distinctSkus = request.getVariants().stream().map(CreateProductRequest.VariantRequest::getSku).distinct().count();
+        if (distinctSkus != request.getVariants().size()) {
+            throw new BadRequestException("Mã SKU trong danh sách biến thể bị trùng nhau!");
+        }
+
+        product.setCategory(category);
+        product.setName(request.getName());
+        product.setSlug(generateSlug(request.getName()));
+        product.setDescription(request.getDescription());
+        productRepository.save(product);
+
+        productImageRepository.deleteByProductId(productId);
+        saveImages(product, request.getImageUrls());
+
+        List<ProductVariant> existing = variantRepository.findByProductId(productId);
+        Set<Long> kept = new HashSet<>();
+        for (CreateProductRequest.VariantRequest vReq : request.getVariants()) {
+            // Tìm theo ID; biến thể mới trùng SKU với một biến thể đã ngừng bán thì bật lại biến thể đó
+            ProductVariant variant = existing.stream()
+                    .filter(v -> vReq.getId() != null ? v.getId().equals(vReq.getId()) : v.getSku().equals(vReq.getSku()))
+                    .findFirst()
+                    .orElse(null);
+            if (variant == null) {
+                if (vReq.getId() != null) {
+                    throw new BadRequestException("Biến thể không thuộc sản phẩm này!");
+                }
+                addVariant(product, vReq, seller);
+                continue;
+            }
+            if (!variant.getSku().equals(vReq.getSku()) && variantRepository.existsBySku(vReq.getSku())) {
+                throw new BadRequestException("Mã SKU " + vReq.getSku() + " đã tồn tại trên hệ thống!");
+            }
+            variant.setSku(vReq.getSku());
+            variant.setVariantName(vReq.getVariantName());
+            variant.setPrice(vReq.getPrice());
+            variant.setCompareAtPrice(vReq.getCompareAtPrice());
+            variant.setActive(true);
+            variantRepository.save(variant);
+            kept.add(variant.getId());
+        }
+
+        // Không xóa hẳn vì đơn hàng và lịch sử kho còn tham chiếu
+        existing.stream()
+                .filter(v -> v.isActive() && !kept.contains(v.getId()))
+                .forEach(v -> {
+                    v.setActive(false);
+                    variantRepository.save(v);
+                });
+
+        return mapToResponse(product);
+    }
+
+    @Override
+    @Transactional
+    public void deleteProduct(String sellerEmail, Long productId) {
+        User seller = userRepository.findByEmail(sellerEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản"));
+        Product product = findOwnProduct(seller, productId);
+        product.setStatus("DELETED");
+        productRepository.save(product);
+    }
+
+    private Product findOwnProduct(User seller, Long productId) {
+        Product product = productRepository.findById(productId)
+                .filter(found -> !"DELETED".equals(found.getStatus()))
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm"));
+        if (!product.getShop().getOwner().getId().equals(seller.getId())) {
+            throw new BadRequestException("Bạn không có quyền sửa sản phẩm của gian hàng khác!");
+        }
+        return product;
+    }
+
+    private void saveImages(Product product, List<String> imageUrls) {
+        if (imageUrls == null) return;
+        int order = 0;
+        for (String imageUrl : imageUrls) {
+            productImageRepository.save(ProductImage.builder()
+                    .product(product)
+                    .imageUrl(imageUrl)
+                    .isPrimary(order == 0) // Ảnh đầu tiên làm ảnh chính
+                    .displayOrder(order++)
+                    .build());
+        }
+    }
+
+    // Tạo biến thể mới kèm bản ghi kho
+    private void addVariant(Product product, CreateProductRequest.VariantRequest vReq, User seller) {
+        if (variantRepository.existsBySku(vReq.getSku())) {
+            throw new BadRequestException("Mã SKU " + vReq.getSku() + " đã tồn tại trên hệ thống!");
+        }
+
+        ProductVariant savedVariant = variantRepository.save(ProductVariant.builder()
+                .product(product)
+                .sku(vReq.getSku())
+                .variantName(vReq.getVariantName())
+                .price(vReq.getPrice())
+                .compareAtPrice(vReq.getCompareAtPrice())
+                .active(true)
+                .build());
+
+        // Khởi tạo số lượng kho ban đầu
+        inventoryRepository.save(Inventory.builder()
+                .variant(savedVariant)
+                .quantityAvailable(vReq.getInitialStock())
+                .quantityReserved(0)
+                .build());
+
+        // Ghi lịch sử biến động kho ban đầu nếu có tồn kho khởi tạo
+        if (vReq.getInitialStock() > 0) {
+            transactionRepository.save(InventoryTransaction.builder()
+                    .variant(savedVariant)
+                    .changeQuantity(vReq.getInitialStock())
+                    .transactionType("RESTOCK")
+                    .referenceType("INITIAL")
+                    .note("Khởi tạo tồn kho ban đầu khi tạo sản phẩm")
+                    .createdBy(seller)
+                    .build());
+        }
     }
 
     @Override
@@ -153,17 +248,19 @@ public class ProductServiceImpl implements ProductService {
         Shop shop = shopRepository.findByOwnerId(seller.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy gian hàng"));
 
-        return productRepository.findByShopId(shop.getId(), pageable)
+        return productRepository.findByShopIdAndStatusNot(shop.getId(), "DELETED", pageable)
                 .map(this::mapToResponse);
     }
 
     @Override
     @Transactional
-    public ProductResponse updateProductStatus(String sellerEmail, Long productId, String status) {
+    public ProductResponse updateProductStatus(String sellerEmail, Long productId, String status, String note) {
+        com.novamart.dto.request.InputRules.requireMaxLength(note, 500, "Lý do từ chối");
         User seller = userRepository.findByEmail(sellerEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản"));
 
         Product product = productRepository.findById(productId)
+                .filter(found -> !"DELETED".equals(found.getStatus()))
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm"));
 
         boolean isAdmin = seller.getRoles().stream().anyMatch(r -> r.getName() == RoleName.ROLE_ADMIN);
@@ -185,14 +282,40 @@ public class ProductServiceImpl implements ProductService {
             throw new BadRequestException("Sản phẩm đã bị từ chối kiểm duyệt, vui lòng liên hệ quản trị viên!");
         }
         product.setStatus(status);
+        // Lý do chỉ có nghĩa khi đang bị từ chối
+        product.setApprovalNote("REJECTED".equals(status) ? note : null);
+        if ("REJECTED".equals(status)) {
+            notificationService.notify(product.getShop().getOwner(),
+                    "Sản phẩm \"" + product.getName() + "\" bị từ chối" + (note == null ? "" : ": " + note),
+                    "/seller-products.html");
+        }
         return mapToResponse(productRepository.save(product));
+    }
+
+    @Override
+    public Page<ProductResponse> getAllProducts(String keyword, String status, Pageable pageable) {
+        org.springframework.data.jpa.domain.Specification<Product> filter = (root, query, cb) -> {
+            List<jakarta.persistence.criteria.Predicate> where = new ArrayList<>();
+            where.add(cb.notEqual(root.get("status"), "DELETED"));
+            if (status != null && !status.isBlank()) {
+                where.add(cb.equal(root.get("status"), status));
+            }
+            if (keyword != null && !keyword.isBlank()) {
+                where.add(cb.like(cb.lower(root.get("name")), "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%"));
+            }
+            return cb.and(where.toArray(jakarta.persistence.criteria.Predicate[]::new));
+        };
+        return productRepository.findAll(filter, pageable).map(this::mapToResponse);
     }
 
     private ProductResponse mapToResponse(Product product) {
         List<ProductImage> images = productImageRepository.findByProductIdOrderByDisplayOrderAsc(product.getId());
         List<String> imageUrls = images.stream().map(ProductImage::getImageUrl).collect(Collectors.toList());
 
-        List<ProductVariant> variants = variantRepository.findByProductId(product.getId());
+        // Biến thể đã ngừng bán không hiển thị
+        List<ProductVariant> variants = variantRepository.findByProductId(product.getId()).stream()
+                .filter(ProductVariant::isActive)
+                .collect(Collectors.toList());
 
         // Tính giá nhỏ nhất và lớn nhất trong các biến thể để hiển thị khoảng giá
         BigDecimal minPrice = variants.stream().map(ProductVariant::getPrice).min(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
@@ -212,7 +335,11 @@ public class ProductServiceImpl implements ProductService {
                     .build();
         }).collect(Collectors.toList());
 
+        Double rating = reviewRepository.averageRating(product.getId());
+
         return ProductResponse.builder()
+                .averageRating(rating == null ? 0 : Math.round(rating * 10) / 10.0)
+                .reviewCount(reviewRepository.countByProductId(product.getId()))
                 .id(product.getId())
                 .shopId(product.getShop().getId())
                 .shopName(product.getShop().getName())
@@ -222,6 +349,7 @@ public class ProductServiceImpl implements ProductService {
                 .slug(product.getSlug())
                 .description(product.getDescription())
                 .status(product.getStatus())
+                .approvalNote(product.getApprovalNote())
                 .minPrice(minPrice)
                 .maxPrice(maxPrice)
                 .imageUrls(imageUrls)

@@ -131,6 +131,15 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error("Tham số '" + ex.getName() + "' không hợp lệ!"));
     }
 
+    // File tải lên vượt giới hạn multipart (413 PAYLOAD TOO LARGE)
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Object>> handleMaxUploadSize(
+            org.springframework.web.multipart.MaxUploadSizeExceededException ex) {
+        return ResponseEntity
+                .status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(ApiResponse.error("Ảnh tối đa 2 MB"));
+    }
+
     // Bắt các ngoại lệ hệ thống chưa được định nghĩa trước (500 INTERNAL SERVER ERROR)
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Object>> handleGlobalException(Exception ex) {

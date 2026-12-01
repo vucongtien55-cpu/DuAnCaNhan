@@ -50,6 +50,7 @@ public class InventoryServiceImpl implements InventoryService {
     @Override
     @Transactional
     public InventoryResponse adjustStock(String sellerEmail, Long variantId, int changeQuantity, String note) {
+        com.novamart.dto.request.InputRules.requireMaxLength(note, 255, "Ghi chú");
         User seller = userRepository.findByEmail(sellerEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
 

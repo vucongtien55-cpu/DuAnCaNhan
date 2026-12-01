@@ -78,11 +78,59 @@ public class ShopServiceImpl implements ShopService {
         return mapToResponse(shop);
     }
 
+    @Autowired
+    private com.novamart.repository.ShopOrderRepository shopOrderRepository;
+
+    @Autowired
+    private com.novamart.repository.ProductRepository productRepository;
+
+    @Autowired
+    private com.novamart.repository.InventoryRepository inventoryRepository;
+
+    @Autowired
+    private com.novamart.service.NotificationService notificationService;
+
+    @Override
+    public com.novamart.dto.response.SellerStatsResponse getMyStats(String userEmail) {
+        Shop shop = shopRepository.findByOwnerId(getUserByEmail(userEmail).getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Bạn chưa sở hữu gian hàng nào"));
+        return new com.novamart.dto.response.SellerStatsResponse(
+                shopOrderRepository.sumDeliveredRevenue(shop.getId()),
+                shopOrderRepository.countByShopIdAndStatusIn(shop.getId(),
+                        List.of("PENDING", "CONFIRMED", "PROCESSING")),
+                productRepository.countByShopIdAndStatus(shop.getId(), "ACTIVE"),
+                // Dưới 5 sản phẩm là cần bổ sung
+                inventoryRepository.countLowStock(shop.getId(), 5));
+    }
+
     @Override
     public ShopResponse getShopBySlug(String slug) {
-        // Trang công khai: chỉ gian hàng đang hoạt động, không lộ thông tin nội bộ
-        Shop shop = shopRepository.findBySlug(slug)
-                .filter(found -> "ACTIVE".equals(found.getStatus()))
+        return toPublicResponse(shopRepository.findBySlug(slug));
+    }
+
+    @Override
+    public ShopResponse getShopById(Long shopId) {
+        return toPublicResponse(shopRepository.findById(shopId));
+    }
+
+    @Override
+    @Transactional
+    public ShopResponse updateMyShop(String userEmail, com.novamart.dto.request.UpdateShopRequest request) {
+        Shop shop = shopRepository.findByOwnerId(getUserByEmail(userEmail).getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Bạn chưa sở hữu gian hàng nào"));
+        if (!"ACTIVE".equals(shop.getStatus())) {
+            throw new BadRequestException("Gian hàng của bạn chưa được duyệt hoặc đang bị khóa!");
+        }
+        shop.setDescription(request.getDescription());
+        shop.setLogoUrl(request.getLogoUrl());
+        shop.setContactPhone(request.getContactPhone());
+        return mapToResponse(shopRepository.save(shop));
+    }
+
+    // Trang công khai: chỉ gian hàng đang hoạt động, không lộ thông tin nội bộ
+    private ShopResponse toPublicResponse(java.util.Optional<Shop> found) {
+        Shop shop = found
+                .filter(candidate -> "ACTIVE".equals(candidate.getStatus()))
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy gian hàng"));
         ShopResponse response = mapToResponse(shop);
         response.setOwnerId(null);
@@ -123,6 +171,7 @@ public class ShopServiceImpl implements ShopService {
                         .build()));
         owner.getRoles().add(sellerRole);
         userRepository.save(owner);
+        notificationService.notify(owner, "Gian hàng \"" + shop.getName() + "\" đã được duyệt", "/seller-dashboard.html");
 
         return mapToResponse(shopRepository.save(shop));
     }
@@ -130,6 +179,7 @@ public class ShopServiceImpl implements ShopService {
     @Override
     @Transactional
     public ShopResponse rejectShop(Long shopId, String reason) {
+        com.novamart.dto.request.InputRules.requireMaxLength(reason, 500, "Lý do từ chối");
         Shop shop = shopRepository.findById(shopId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy gian hàng"));
 
@@ -138,12 +188,14 @@ public class ShopServiceImpl implements ShopService {
         }
         shop.setStatus("REJECTED");
         shop.setAdminNote(reason);
+        notificationService.notify(shop.getOwner(), "Hồ sơ gian hàng bị từ chối: " + reason, "/seller-apply.html");
         return mapToResponse(shopRepository.save(shop));
     }
 
     @Override
     @Transactional
     public ShopResponse suspendShop(Long shopId, String reason) {
+        com.novamart.dto.request.InputRules.requireMaxLength(reason, 500, "Lý do khóa");
         Shop shop = shopRepository.findById(shopId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy gian hàng"));
 
@@ -152,6 +204,7 @@ public class ShopServiceImpl implements ShopService {
         }
         shop.setStatus("SUSPENDED");
         shop.setAdminNote(reason);
+        notificationService.notify(shop.getOwner(), "Gian hàng bị tạm khóa: " + reason, "/seller-apply.html");
         return mapToResponse(shopRepository.save(shop));
     }
 

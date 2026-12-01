@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xác minh tài khoản - NovaMart</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/guest.css">
+    <style>
+        .auth-container {
+            max-width: 440px;
+            margin: 60px auto;
+            background: var(--bg-white);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 40px;
+            box-shadow: var(--shadow-md);
+        }
+        .demo-code { background: #fff4e5; border: 1px dashed var(--border-color); border-radius: var(--radius-md);
+                     padding: 12px; margin-bottom: 16px; text-align: center; font-size: 14px; }
+        .demo-code strong { display: block; font-size: 26px; letter-spacing: 6px; }
+    </style>
+</head>
+<body class="guest">
+    <header class="site-header" id="siteHeader"></header>
+
+    <div class="container auth-wrap">
+        <div class="auth-container">
+            <h2 style="font-size: 22px; font-weight: 800; text-align: center; margin-bottom: 8px;">Xác minh tài khoản</h2>
+            <p style="font-size: 13px; color: var(--text-muted); text-align: center; margin-bottom: 20px;">
+                Nhập mã 6 số cho <strong id="emailText" data-no-i18n></strong>
+            </p>
+            <div class="demo-code" id="demoCode" role="status" hidden>
+                Mã xác minh của bạn: <strong id="demoCodeValue"></strong>
+            </div>
+            <form onsubmit="verifyAccount(event)">
+                <div class="form-group">
+                    <label class="form-label" for="code">Mã xác minh (6 chữ số)</label>
+                    <input type="text" id="code" class="form-control" inputmode="numeric" pattern="\d{6}" maxlength="6" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-lg" style="width: 100%;">Xác minh</button>
+            </form>
+            <div style="text-align: center; margin-top: 16px;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="resendCode()">Gửi lại mã</button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="site-footer" id="siteFooter"></footer>
+
+    <script src="/js/i18n-en.js"></script>
+    <script src="/js/translations.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/navbar.js"></script>
+    <script>
+        const email = new URLSearchParams(window.location.search).get('email') || '';
+
+        function showDemoCode(code) {
+            document.getElementById('demoCode').hidden = !code;
+            document.getElementById('demoCodeValue').textContent = code || '';
+        }
+
+        async function verifyAccount(e) {
+            e.preventDefault();
+            try {
+                await apiRequest('/auth/verify-email', 'POST', { email, code: document.getElementById('code').value.trim() });
+                sessionStorage.removeItem('novamart_demo_code');
+                showToast('Xác minh thành công! Đang chuyển đến trang đăng nhập...', 'success');
+                setTimeout(() => window.location.href = '/login.html', 1200);
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        async function resendCode() {
+            try {
+                const res = await apiRequest('/auth/resend-verification', 'POST', { email });
+                showDemoCode(res.data && res.data.devCode);
+                showToast('Đã gửi mã mới', 'success');
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('emailText').textContent = email;
+            // Mã demo từ bước đăng ký được chuyển qua sessionStorage, không đưa lên URL
+            showDemoCode(sessionStorage.getItem('novamart_demo_code'));
+        });
+    </script>
+</body>
+</html>

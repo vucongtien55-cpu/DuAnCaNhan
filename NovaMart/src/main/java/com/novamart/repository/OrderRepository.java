@@ -16,6 +16,13 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @org.springframework.data.jpa.repository.Query("SELECT o FROM Order o WHERE o.id = :id")
     Optional<Order> findByIdWithLock(@org.springframework.data.repository.query.Param("id") Long id);
 
+    Page<Order> findByStatus(String status, Pageable pageable);
+
+    // Đếm lượt dùng mã giảm giá (đơn đã hủy không tính)
+    boolean existsByCustomerIdAndCouponCodeAndStatusNot(Long customerId, String couponCode, String status);
+
+    long countByCouponCodeAndStatusNot(String couponCode, String status);
+
     // Tìm đơn hàng tổng theo mã đơn hiển thị (orderCode)
     Optional<Order> findByOrderCode(String orderCode);
 

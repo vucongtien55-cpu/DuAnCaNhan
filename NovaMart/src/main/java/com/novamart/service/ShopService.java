@@ -12,6 +12,15 @@ public interface ShopService {
     // Seller lấy thông tin gian hàng của mình
     ShopResponse getMyShop(String userEmail);
 
+    // Seller: số liệu tổng quan của gian hàng
+    com.novamart.dto.response.SellerStatsResponse getMyStats(String userEmail);
+
+    // Seller: sửa mô tả, logo, số liên hệ
+    ShopResponse updateMyShop(String userEmail, com.novamart.dto.request.UpdateShopRequest request);
+
+    // Public: trang gian hàng theo ID
+    ShopResponse getShopById(Long shopId);
+
     // Public: Xem thông tin gian hàng theo slug công khai
     ShopResponse getShopBySlug(String slug);
 

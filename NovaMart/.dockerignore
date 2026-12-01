@@ -1,0 +1,8 @@
+# Không đưa bí mật, dữ liệu người dùng và kết quả build vào image
+.env
+backups
+uploads
+build
+.gradle
+.idea
+.claude

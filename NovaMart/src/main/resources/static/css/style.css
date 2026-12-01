@@ -503,8 +503,10 @@ button, input, select, textarea {
 /* ==========================================================================
    Section Headers & Category Cards
    ========================================================================== */
+/* Chỉ đệm trên dưới: đặt cả hai bên sẽ ghi đè lề trái phải của .container */
 .section-block {
-    padding: 60px 0;
+    padding-top: 60px;
+    padding-bottom: 60px;
 }
 
 .section-header-row {
@@ -928,8 +930,104 @@ button, input, select, textarea {
     .footer-grid {
         grid-template-columns: 1fr 1fr;
     }
+}
+
+/* Trang bảng quản trị */
+.admin-page { padding-top: 32px; padding-bottom: 48px; }
+.admin-filters { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.admin-filters .form-control { width: auto; min-width: 220px; }
+.admin-table-card {
+    background: var(--bg-white);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    overflow-x: auto;
+}
+.admin-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.admin-table th, .admin-table td {
+    padding: 12px 16px;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--border-light);
+}
+.admin-table .muted { font-size: 12px; color: var(--text-muted); }
+.admin-thumb { width: 40px; height: 40px; object-fit: cover; border-radius: var(--radius-sm); float: left; margin-right: 8px; }
+.admin-pager { display: flex; justify-content: center; gap: 12px; margin-top: 20px; }
+
+/* Màn hình hẹp: menu thu vào nút ☰ */
+.nav-toggle {
+    display: none;
+    background: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 4px 10px;
+    font-size: 18px;
+    cursor: pointer;
+    color: var(--text-dark);
+}
+
+@media (max-width: 1150px) {
+    .nav-toggle {
+        display: block;
+    }
     .nav-menu {
+        display: none;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+        padding: 12px 24px 16px;
+        background: var(--bg-white);
+        border-bottom: 1px solid var(--border-color);
+        box-shadow: var(--shadow-md);
+    }
+    .nav-menu.open {
+        display: flex;
+    }
+}
+
+/* Nút đổi ngôn ngữ trong menu chỉ dùng cho điện thoại, nơi nút trên thanh đầu bị ẩn */
+.nav-lang-item {
+    display: none;
+}
+
+@media (max-width: 600px) {
+    .nav-lang-item {
+        display: block;
+        padding-top: 6px;
+    }
+}
+
+/* Điện thoại: các lối tắt đã có trong menu tài khoản thì ẩn để thanh trên không bị tràn */
+@media (max-width: 600px) {
+    .nav-actions {
+        gap: 8px;
+    }
+    .nav-actions .btn {
+        white-space: nowrap;
+    }
+    .nav-actions .btn-lang,
+    .nav-actions .admin-portal-badge,
+    .nav-actions .seller-portal-btn,
+    .nav-actions > .nav-link,
+    .nav-actions .user-profile-btn > span {
         display: none;
     }
 }
 
+
+/* Hộp thoại xác nhận trong trang (js/api.js) */
+.app-dialog {
+    margin: auto;
+    width: min(420px, calc(100vw - 32px));
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    padding: 24px;
+    box-shadow: var(--shadow-floating);
+    color: var(--text-dark);
+}
+.app-dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
+.app-dialog p { margin-bottom: 16px; overflow-wrap: anywhere; }
+.app-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }

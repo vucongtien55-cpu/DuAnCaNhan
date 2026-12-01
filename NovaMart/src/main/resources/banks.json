@@ -1,0 +1,382 @@
+[
+ {
+  "bin": "970425",
+  "name": "ABBANK",
+  "transfer": true
+ },
+ {
+  "bin": "970416",
+  "name": "ACB",
+  "transfer": true
+ },
+ {
+  "bin": "970405",
+  "name": "Agribank",
+  "transfer": true
+ },
+ {
+  "bin": "970409",
+  "name": "BacABank",
+  "transfer": true
+ },
+ {
+  "bin": "970438",
+  "name": "BaoVietBank",
+  "transfer": true
+ },
+ {
+  "bin": "555666",
+  "name": "BIDC",
+  "transfer": false
+ },
+ {
+  "bin": "970418",
+  "name": "BIDV",
+  "transfer": true
+ },
+ {
+  "bin": "963666",
+  "name": "BNP HCM",
+  "transfer": false
+ },
+ {
+  "bin": "963668",
+  "name": "BNP HN",
+  "transfer": false
+ },
+ {
+  "bin": "963688",
+  "name": "BOCHK",
+  "transfer": false
+ },
+ {
+  "bin": "970465",
+  "name": "BSP",
+  "transfer": false
+ },
+ {
+  "bin": "546034",
+  "name": "CAKE",
+  "transfer": true
+ },
+ {
+  "bin": "970444",
+  "name": "CBBank",
+  "transfer": true
+ },
+ {
+  "bin": "422589",
+  "name": "CIMB",
+  "transfer": true
+ },
+ {
+  "bin": "533948",
+  "name": "Citibank",
+  "transfer": false
+ },
+ {
+  "bin": "970446",
+  "name": "COOPBANK",
+  "transfer": true
+ },
+ {
+  "bin": "168999",
+  "name": "CUBHCM",
+  "transfer": false
+ },
+ {
+  "bin": "796500",
+  "name": "DBSBank",
+  "transfer": false
+ },
+ {
+  "bin": "963686",
+  "name": "ESUN",
+  "transfer": false
+ },
+ {
+  "bin": "970431",
+  "name": "Eximbank",
+  "transfer": true
+ },
+ {
+  "bin": "970408",
+  "name": "GPBank",
+  "transfer": false
+ },
+ {
+  "bin": "970437",
+  "name": "HDBank",
+  "transfer": true
+ },
+ {
+  "bin": "970442",
+  "name": "HongLeong",
+  "transfer": false
+ },
+ {
+  "bin": "458761",
+  "name": "HSBC",
+  "transfer": false
+ },
+ {
+  "bin": "970456",
+  "name": "IBKHCM",
+  "transfer": false
+ },
+ {
+  "bin": "970455",
+  "name": "IBKHN",
+  "transfer": false
+ },
+ {
+  "bin": "963669",
+  "name": "ICBC",
+  "transfer": false
+ },
+ {
+  "bin": "970434",
+  "name": "IndovinaBank",
+  "transfer": true
+ },
+ {
+  "bin": "668888",
+  "name": "KBank",
+  "transfer": true
+ },
+ {
+  "bin": "970466",
+  "name": "KEBHanaHCM",
+  "transfer": false
+ },
+ {
+  "bin": "970467",
+  "name": "KEBHANAHN",
+  "transfer": false
+ },
+ {
+  "bin": "970452",
+  "name": "KienLongBank",
+  "transfer": true
+ },
+ {
+  "bin": "970463",
+  "name": "KookminHCM",
+  "transfer": true
+ },
+ {
+  "bin": "970462",
+  "name": "KookminHN",
+  "transfer": true
+ },
+ {
+  "bin": "970449",
+  "name": "LPBank",
+  "transfer": true
+ },
+ {
+  "bin": "977777",
+  "name": "MAFC",
+  "transfer": false
+ },
+ {
+  "bin": "970422",
+  "name": "MBBank",
+  "transfer": true
+ },
+ {
+  "bin": "970414",
+  "name": "MBV",
+  "transfer": true
+ },
+ {
+  "bin": "971025",
+  "name": "MoMo",
+  "transfer": true
+ },
+ {
+  "bin": "970426",
+  "name": "MSB",
+  "transfer": true
+ },
+ {
+  "bin": "971032",
+  "name": "MVAS",
+  "transfer": true
+ },
+ {
+  "bin": "970428",
+  "name": "NamABank",
+  "transfer": true
+ },
+ {
+  "bin": "970419",
+  "name": "NCB",
+  "transfer": true
+ },
+ {
+  "bin": "801011",
+  "name": "Nonghyup",
+  "transfer": false
+ },
+ {
+  "bin": "970448",
+  "name": "OCB",
+  "transfer": true
+ },
+ {
+  "bin": "970430",
+  "name": "PGBank",
+  "transfer": true
+ },
+ {
+  "bin": "970439",
+  "name": "PublicBank",
+  "transfer": false
+ },
+ {
+  "bin": "970412",
+  "name": "PVcomBank",
+  "transfer": true
+ },
+ {
+  "bin": "971133",
+  "name": "PVcomBank Pay",
+  "transfer": true
+ },
+ {
+  "bin": "970403",
+  "name": "Sacombank",
+  "transfer": true
+ },
+ {
+  "bin": "970400",
+  "name": "SaigonBank",
+  "transfer": true
+ },
+ {
+  "bin": "970429",
+  "name": "SCB",
+  "transfer": true
+ },
+ {
+  "bin": "970440",
+  "name": "SeABank",
+  "transfer": true
+ },
+ {
+  "bin": "970443",
+  "name": "SHB",
+  "transfer": true
+ },
+ {
+  "bin": "970424",
+  "name": "ShinhanBank",
+  "transfer": true
+ },
+ {
+  "bin": "970410",
+  "name": "StandardChartered",
+  "transfer": false
+ },
+ {
+  "bin": "970407",
+  "name": "Techcombank",
+  "transfer": true
+ },
+ {
+  "bin": "963388",
+  "name": "Timo",
+  "transfer": true
+ },
+ {
+  "bin": "963326",
+  "name": "TNEX",
+  "transfer": false
+ },
+ {
+  "bin": "970423",
+  "name": "TPBank",
+  "transfer": true
+ },
+ {
+  "bin": "546035",
+  "name": "Ubank",
+  "transfer": true
+ },
+ {
+  "bin": "970458",
+  "name": "UnitedOverseas",
+  "transfer": false
+ },
+ {
+  "bin": "999888",
+  "name": "VBSP",
+  "transfer": false
+ },
+ {
+  "bin": "970441",
+  "name": "VIB",
+  "transfer": true
+ },
+ {
+  "bin": "970427",
+  "name": "VietABank",
+  "transfer": true
+ },
+ {
+  "bin": "970433",
+  "name": "VietBank",
+  "transfer": true
+ },
+ {
+  "bin": "970454",
+  "name": "VietCapitalBank",
+  "transfer": true
+ },
+ {
+  "bin": "970436",
+  "name": "Vietcombank",
+  "transfer": true
+ },
+ {
+  "bin": "970415",
+  "name": "VietinBank",
+  "transfer": true
+ },
+ {
+  "bin": "971005",
+  "name": "ViettelMoney",
+  "transfer": false
+ },
+ {
+  "bin": "970406",
+  "name": "Vikki",
+  "transfer": false
+ },
+ {
+  "bin": "971011",
+  "name": "VNPTMoney",
+  "transfer": false
+ },
+ {
+  "bin": "970432",
+  "name": "VPBank",
+  "transfer": true
+ },
+ {
+  "bin": "970421",
+  "name": "VRB",
+  "transfer": false
+ },
+ {
+  "bin": "970457",
+  "name": "Woori",
+  "transfer": true
+ },
+ {
+  "bin": "971101",
+  "name": "ZaloPay",
+  "transfer": true
+ }
+]

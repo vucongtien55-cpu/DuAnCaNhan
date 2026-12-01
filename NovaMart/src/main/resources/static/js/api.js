@@ -156,6 +156,51 @@ async function apiRequest(endpoint, method = 'GET', data = null, requiresAuth = 
     }
 }
 
+// Tải một ảnh lên (multipart, nên không dùng apiRequest). Trả về đường dẫn ảnh
+// Ảnh quá giới hạn 2 MB của máy chủ (thường là ảnh chụp bằng điện thoại) được thu nhỏ thành JPEG.
+// GIF giữ nguyên để không mất chuyển động; file không đọc được thì gửi nguyên cho máy chủ báo lỗi.
+async function shrinkImage(file) {
+    const MAX_BYTES = 2 * 1024 * 1024;
+    if (file.size <= MAX_BYTES || !/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
+    let bitmap;
+    try {
+        bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    } catch (e) {
+        return file;
+    }
+    for (const [side, quality] of [[1600, 0.85], [1280, 0.8], [1000, 0.75]]) {
+        const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
+        const context = canvas.getContext('2d');
+        context.fillStyle = '#fff'; // JPEG không có nền trong suốt
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+        if (blob && blob.size <= MAX_BYTES) {
+            return new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
+        }
+    }
+    return file;
+}
+
+async function uploadImage(file) {
+    file = await shrinkImage(file);
+    const form = new FormData();
+    form.append('file', file);
+    const response = await fetch(`${API_BASE}/seller/uploads`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${getToken()}` },
+        body: form
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok) {
+        throw new Error((body && body.message) || `Lỗi hệ thống (${response.status})`);
+    }
+    return body.data.url;
+}
+
 // Toast Notifications
 function showToast(message, type = 'info') {
     let container = document.getElementById('toastContainer');
@@ -183,6 +228,42 @@ function showToast(message, type = 'info') {
     }, 3500);
 }
 
+// Hộp thoại nằm trong trang, thay cho confirm()/prompt() của trình duyệt:
+// một số trình duyệt nhúng chặn hộp thoại gốc và tự trả lời "Không" nên nút bấm không làm gì
+function openDialog(message, withInput) {
+    return new Promise(resolve => {
+        const dialog = document.createElement('dialog');
+        dialog.className = 'app-dialog';
+        dialog.innerHTML = `
+            <form method="dialog">
+                <p></p>
+                ${withInput ? '<input type="text" class="form-control" maxlength="250" required>' : ''}
+                <div class="app-dialog-actions">
+                    <button type="button" class="btn btn-outline btn-sm" value="cancel">Hủy</button>
+                    <button type="submit" class="btn btn-primary btn-sm" value="ok">Đồng ý</button>
+                </div>
+            </form>`;
+        dialog.querySelector('p').textContent = message;
+        // Trả kết quả ngay khi bấm: sự kiện 'close' của dialog bị hoãn khi tab đang ẩn
+        const finish = accepted => {
+            const text = withInput ? dialog.querySelector('input').value.trim() : '';
+            dialog.close();
+            dialog.remove();
+            resolve(withInput ? (accepted ? text : null) : accepted);
+        };
+        dialog.querySelector('button[value="cancel"]').onclick = () => finish(false);
+        dialog.querySelector('form').onsubmit = e => { e.preventDefault(); finish(true); };
+        dialog.addEventListener('cancel', e => { e.preventDefault(); finish(false); }); // phím Esc
+        document.body.appendChild(dialog);
+        dialog.showModal();
+    });
+}
+
+// Trả về true nếu người dùng đồng ý
+const askConfirm = message => openDialog(message, false);
+// Trả về nội dung đã nhập, hoặc null nếu người dùng hủy
+const askText = message => openDialog(message, true);
+
 // Escape ký tự đặc biệt trước khi chèn dữ liệu người dùng vào innerHTML (chống XSS)
 function escapeHtml(value) {
     if (value === undefined || value === null) return '';
@@ -199,6 +280,23 @@ const DEFAULT_IMAGE = 'https://images.unsplash.com/photo-1544816155-12df9643f363
 
 function safeImageUrl(url, fallback = DEFAULT_IMAGE) {
     return /^(https?:\/\/|\/(?!\/))/i.test(url || '') ? escapeHtml(url) : fallback;
+}
+
+// Tên tiếng Việt cho các mã trạng thái (server và CSS vẫn dùng mã tiếng Anh)
+const STATUS_LABELS = {
+    order: { PENDING: 'Chờ xác nhận', PROCESSING: 'Đang xử lý', COMPLETED: 'Hoàn tất', CANCELLED: 'Đã hủy' },
+    shopOrder: {
+        PENDING: 'Chờ xác nhận', CONFIRMED: 'Đã xác nhận', PROCESSING: 'Đang chuẩn bị hàng',
+        SHIPPING: 'Đang giao', DELIVERED: 'Đã giao', CANCELLED: 'Đã hủy'
+    },
+    shop: { PENDING: 'Chờ duyệt', ACTIVE: 'Đang hoạt động', SUSPENDED: 'Tạm khóa', REJECTED: 'Bị từ chối' },
+    product: { ACTIVE: 'Đang bán', INACTIVE: 'Tạm ẩn', DRAFT: 'Bản nháp', REJECTED: 'Bị từ chối' },
+    stock: { RESTOCK: 'Nhập kho', ADJUST: 'Điều chỉnh', RESERVE: 'Giữ chỗ', RELEASE: 'Hoàn kho', SALE: 'Xuất bán' },
+    role: { ROLE_CUSTOMER: 'Khách hàng', ROLE_SELLER: 'Người bán', ROLE_ADMIN: 'Quản trị viên' }
+};
+
+function statusLabel(kind, code) {
+    return (STATUS_LABELS[kind] && STATUS_LABELS[kind][code]) || code || '';
 }
 
 // Format Currency

@@ -15,6 +15,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     // Kiểm tra email đã tồn tại trong hệ thống chưa (dùng khi đăng ký tài khoản)
     Boolean existsByEmail(String email);
 
+    // Admin tìm người dùng
+    org.springframework.data.domain.Page<User> findByEmailContainingIgnoreCaseOrFullNameContainingIgnoreCase(
+            String email, String fullName, org.springframework.data.domain.Pageable pageable);
+
     // Kiểm tra số điện thoại đã có tài khoản nào dùng (mọi dạng viết)
     boolean existsByPhoneIn(java.util.Collection<String> phones);
 

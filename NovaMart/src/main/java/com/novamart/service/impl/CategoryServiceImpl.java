@@ -39,7 +39,18 @@ public class CategoryServiceImpl implements CategoryService {
     @Override
     @Transactional
     public CategoryResponse createCategory(String name, String description, Long parentId) {
+        name = name == null ? "" : name.trim();
+        if (name.isEmpty()) {
+            throw new BadRequestException("Tên danh mục không được để trống");
+        }
+        com.novamart.dto.request.InputRules.requireMaxLength(name, 120, "Tên danh mục");
+        com.novamart.dto.request.InputRules.requireMaxLength(description, 500, "Mô tả danh mục");
+
         String slug = generateSlug(name);
+        // Tên chỉ gồm ký tự đặc biệt sẽ cho đường dẫn rỗng
+        if (slug.replace("-", "").isEmpty()) {
+            throw new BadRequestException("Tên danh mục phải có chữ hoặc số");
+        }
         if (categoryRepository.existsBySlug(slug)) {
             throw new BadRequestException("Danh mục này đã tồn tại trên hệ thống!");
         }
@@ -59,6 +70,58 @@ public class CategoryServiceImpl implements CategoryService {
                 .build();
 
         return mapToResponse(categoryRepository.save(category));
+    }
+
+    @Autowired
+    private com.novamart.repository.ProductRepository productRepository;
+
+    @Override
+    public List<CategoryResponse> getAllCategories() {
+        return categoryRepository.findAll().stream()
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional
+    public CategoryResponse updateCategory(Long id, String name, String description, Long parentId, boolean active) {
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục"));
+        name = name == null ? "" : name.trim();
+        if (name.isEmpty()) {
+            throw new BadRequestException("Tên danh mục không được để trống");
+        }
+        com.novamart.dto.request.InputRules.requireMaxLength(name, 120, "Tên danh mục");
+        com.novamart.dto.request.InputRules.requireMaxLength(description, 500, "Mô tả danh mục");
+
+        Category parent = null;
+        if (parentId != null) {
+            parent = categoryRepository.findById(parentId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục cha"));
+            // Không cho tạo vòng: cha mới không được là chính nó hoặc con cháu của nó
+            for (Category step = parent; step != null; step = step.getParent()) {
+                if (step.getId().equals(id)) {
+                    throw new BadRequestException("Danh mục cha không hợp lệ!");
+                }
+            }
+        }
+
+        category.setName(name);
+        category.setDescription(description);
+        category.setParent(parent);
+        category.setActive(active);
+        return mapToResponse(categoryRepository.save(category));
+    }
+
+    @Override
+    @Transactional
+    public void deleteCategory(Long id) {
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục"));
+        if (productRepository.existsByCategoryId(id) || !categoryRepository.findByParentId(id).isEmpty()) {
+            throw new BadRequestException("Danh mục đang có sản phẩm hoặc danh mục con, hãy ẩn thay vì xóa!");
+        }
+        categoryRepository.delete(category);
     }
 
     private CategoryResponse mapToResponse(Category category) {

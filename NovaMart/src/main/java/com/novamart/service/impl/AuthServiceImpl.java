@@ -54,6 +54,9 @@ public class AuthServiceImpl implements AuthService {
     @Autowired
     private LoginAttemptService loginAttemptService;
 
+    @Autowired
+    private com.novamart.service.RegistrationVerificationService verificationService;
+
     @Override
     @Transactional
     public String register(RegisterRequest request) {
@@ -100,6 +103,8 @@ public class AuthServiceImpl implements AuthService {
                 .fullName(request.getFullName().trim())
                 .phone(phone)
                 .status("ACTIVE")
+                // Không bắt xác minh thì coi như đã xác minh, để sau này bật cờ không khóa tài khoản này
+                .emailVerified(!verificationService.isRequired())
                 .roles(roles)
                 .build();
 
@@ -142,6 +147,11 @@ public class AuthServiceImpl implements AuthService {
 
         User user = userRepository.findByEmail(emailClean)
                 .orElseThrow(() -> new BadRequestException("Không tìm thấy thông tin tài khoản"));
+
+        // Kiểm tra sau khi mật khẩu đúng, để người khác không dò được tài khoản nào chưa xác minh
+        if (verificationService.isRequired() && !user.isEmailVerified()) {
+            throw new BadRequestException("Tài khoản chưa xác minh. Vui lòng nhập mã xác minh!");
+        }
 
         // Tạo JWT Access Token dựa trên email và phiên bản token hiện tại
         String token = tokenProvider.generateToken(authentication.getName(), user.getTokenVersion());

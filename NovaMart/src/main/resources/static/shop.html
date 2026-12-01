@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gian hàng - NovaMart</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/guest.css">
+</head>
+<body class="guest">
+    <header class="site-header" id="siteHeader"></header>
+
+    <main class="container page">
+        <nav class="breadcrumb">
+            <a href="/index.html">Trang chủ</a><span>/</span><span>Gian hàng</span>
+        </nav>
+
+        <div id="shopHeader"><div class="state-box">Đang tải...</div></div>
+
+        <section id="shopCatalog" hidden>
+            <div class="catalog-head">
+                <div>
+                    <h2 class="section-title-main">Sản phẩm của gian hàng</h2>
+                    <div class="catalog-count" id="shopCount"></div>
+                </div>
+                <div class="catalog-tools">
+                    <label for="shopSort">Sắp xếp:</label>
+                    <select class="form-control" id="shopSort" onchange="loadShopProducts(0)">
+                        <option value="newest">Mới nhất</option>
+                        <option value="price-asc">Giá tăng dần</option>
+                        <option value="price-desc">Giá giảm dần</option>
+                    </select>
+                </div>
+            </div>
+            <div class="product-grid" id="shopProducts"></div>
+            <div class="pagination" id="shopPager"></div>
+        </section>
+    </main>
+
+    <footer class="site-footer" id="siteFooter"></footer>
+
+    <script src="/js/i18n-en.js"></script>
+    <script src="/js/translations.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/navbar.js"></script>
+    <script src="/js/guest.js"></script>
+    <script>
+        const shopId = new URLSearchParams(window.location.search).get('id');
+        const byId = id => document.getElementById(id);
+
+        async function loadShop() {
+            const header = byId('shopHeader');
+            let shop;
+            try {
+                if (!shopId) throw new Error('missing id');
+                shop = (await apiRequest(`/shops/by-id/${encodeURIComponent(shopId)}`)).data;
+            } catch (e) {
+                header.innerHTML = `
+                    <div class="state-box">
+                        <h2>Gian hàng không tồn tại hoặc đang tạm ngưng.</h2>
+                        <div class="state-actions"><a href="/products.html" class="btn btn-primary">Xem tất cả sản phẩm</a></div>
+                    </div>`;
+                return;
+            }
+
+            document.title = `${shop.name} - NovaMart`;
+            const logo = safeImageUrl(shop.logoUrl, '');
+            header.innerHTML = `
+                <div class="shop-hero">
+                    <div class="shop-mark" data-no-i18n>${escapeHtml(shop.name.charAt(0).toUpperCase())}${logo
+                        ? `<img src="${logo}" alt="" onerror="this.remove()">` : ''}</div>
+                    <div class="shop-hero-text">
+                        <h1 class="page-title" data-no-i18n>${escapeHtml(shop.name)}</h1>
+                        <p data-no-i18n>${escapeHtml(shop.description || '')}</p>
+                        ${shop.contactPhone ? `<p>Liên hệ: <a href="tel:${escapeHtml(shop.contactPhone)}" data-no-i18n>${escapeHtml(shop.contactPhone)}</a></p>` : ''}
+                    </div>
+                </div>`;
+            byId('shopCatalog').hidden = false;
+            loadShopProducts(0);
+        }
+
+        function renderPager(current, totalPages) {
+            const pager = byId('shopPager');
+            pager.innerHTML = '';
+            if (totalPages <= 1) return;
+            const addButton = (label, target, disabled, active) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = `btn btn-sm ${active ? 'btn-primary' : 'btn-outline'}`;
+                button.textContent = label;
+                button.disabled = disabled;
+                button.onclick = () => loadShopProducts(target);
+                pager.appendChild(button);
+            };
+            addButton('‹ Trước', current - 1, current === 0, false);
+            const first = Math.max(0, Math.min(current - 2, totalPages - 5));
+            for (let i = first; i < Math.min(first + 5, totalPages); i++) {
+                addButton(String(i + 1), i, false, i === current);
+            }
+            addButton('Sau ›', current + 1, current >= totalPages - 1, false);
+        }
+
+        async function loadShopProducts(page) {
+            const grid = byId('shopProducts');
+            grid.innerHTML = '<div class="skeleton"></div>'.repeat(4);
+            try {
+                const query = new URLSearchParams({ shopId, page, size: 12, sort: byId('shopSort').value });
+                const { content, totalElements, number, totalPages } = (await apiRequest(`/products?${query}`)).data;
+                byId('shopCount').textContent = `${totalElements} sản phẩm`;
+                grid.innerHTML = content.map(productCard).join('')
+                    || '<div class="empty-note">Gian hàng chưa có sản phẩm nào.</div>';
+                renderPager(number, totalPages);
+            } catch (e) {
+                grid.innerHTML = '<div class="empty-note">Lỗi khi tải sản phẩm.</div>';
+                byId('shopPager').innerHTML = '';
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', loadShop);
+    </script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mã giảm giá - Admin Portal</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body class="admin">
+    <div class="container">
+        <h1 style="font-size: 26px; font-weight: 800; margin-bottom: 16px;">Mã giảm giá</h1>
+
+        <form class="admin-filters" id="couponForm" onsubmit="createCoupon(event)">
+            <input id="code" class="form-control" placeholder="Mã (ví dụ TET2027)" required maxlength="40">
+            <select id="type" class="form-control">
+                <option value="PERCENT">Giảm theo phần trăm</option>
+                <option value="AMOUNT">Giảm số tiền</option>
+            </select>
+            <input id="value" type="number" min="1" class="form-control" placeholder="Mức giảm" required>
+            <input id="minOrder" type="number" min="0" class="form-control" placeholder="Đơn tối thiểu">
+            <input id="maxDiscount" type="number" min="1" class="form-control" placeholder="Giảm tối đa">
+            <input id="usageLimit" type="number" min="1" class="form-control" placeholder="Số lượt dùng">
+            <input id="expiresAt" type="datetime-local" class="form-control" aria-label="Hết hạn lúc">
+            <button type="submit" class="btn btn-primary btn-sm">Tạo mã</button>
+        </form>
+
+        <div class="admin-table-card">
+            <table class="admin-table">
+                <thead><tr><th>Mã</th><th>Mức giảm</th><th>Điều kiện</th><th>Hết hạn</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                <tbody id="couponTbody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script src="/js/i18n-en.js"></script>
+    <script src="/js/translations.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/navbar.js"></script>
+    <script src="/js/admin-layout.js"></script>
+    <script>
+        const byId = id => document.getElementById(id);
+        const numberOrNull = id => byId(id).value === '' ? null : Number(byId(id).value);
+
+        async function loadCoupons() {
+            if (!isLoggedIn() || !hasRole('ROLE_ADMIN')) {
+                window.location.href = '/login.html';
+                return;
+            }
+            const coupons = (await apiRequest('/admin/coupons', 'GET', null, true)).data;
+            byId('couponTbody').innerHTML = coupons.length ? coupons.map(c => `
+                <tr>
+                    <td data-no-i18n><strong>${escapeHtml(c.code)}</strong></td>
+                    <td>${c.type === 'PERCENT' ? c.value + '%' : formatPrice(c.value)}${c.maxDiscount ? `<div class="muted">≤ ${formatPrice(c.maxDiscount)}</div>` : ''}</td>
+                    <td>≥ ${formatPrice(c.minOrder)}${c.usageLimit ? `<div class="muted">x${c.usageLimit}</div>` : ''}</td>
+                    <td>${c.expiresAt ? formatDate(c.expiresAt) : '-'}</td>
+                    <td><span class="badge badge-${c.active ? 'success' : 'dark'}">${c.active ? 'Đang hoạt động' : 'Đã ngừng'}</span></td>
+                    <td><button class="btn btn-outline btn-sm" onclick="setActive(${c.id}, ${!c.active})">${c.active ? 'Ngừng' : 'Bật lại'}</button></td>
+                </tr>
+            `).join('') : '<tr><td colspan="6" style="text-align: center; padding: 40px;">Chưa có mã giảm giá nào.</td></tr>';
+        }
+
+        async function createCoupon(e) {
+            e.preventDefault();
+            try {
+                await apiRequest('/admin/coupons', 'POST', {
+                    code: byId('code').value,
+                    type: byId('type').value,
+                    value: numberOrNull('value'),
+                    minOrder: numberOrNull('minOrder'),
+                    maxDiscount: numberOrNull('maxDiscount'),
+                    usageLimit: numberOrNull('usageLimit'),
+                    expiresAt: byId('expiresAt').value || null
+                }, true);
+                showToast('Đã tạo mã giảm giá', 'success');
+                e.target.reset();
+                loadCoupons();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        async function setActive(id, active) {
+            try {
+                await apiRequest(`/admin/coupons/${id}?active=${active}`, 'PATCH', null, true);
+                loadCoupons();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', loadCoupons);
+    </script>
+</body>
+</html>

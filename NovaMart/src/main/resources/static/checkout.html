@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Thanh toán đơn hàng - NovaMart</title>
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/guest.css">
     <style>
         .checkout-layout {
             display: grid;
@@ -48,11 +49,12 @@
         }
     </style>
 </head>
-<body>
+<body class="guest">
     <header class="site-header" id="siteHeader"></header>
 
-    <div class="container section-block">
-        <h1 style="font-size: 26px; font-weight: 800; margin-bottom: 24px;">Xác nhận đặt hàng & Thanh toán</h1>
+    <div class="container page">
+        <nav class="breadcrumb"><a href="/index.html">Trang chủ</a><span>/</span><span>Thanh toán</span></nav>
+        <h1 class="page-title">Xác nhận đặt hàng & Thanh toán</h1>
 
         <div class="checkout-layout">
             <!-- Left: Address & Payment Selection -->
@@ -83,8 +85,8 @@
                     <div class="payment-method-box" onclick="selectPaymentMethod('MOCK_ONLINE', this)">
                         <input type="radio" name="payMethod" value="MOCK_ONLINE">
                         <div>
-                            <div style="font-weight: 700;">Chuyển khoản / Trực tuyến mô phỏng</div>
-                            <div style="font-size: 13px; color: var(--text-muted);">Xác nhận thanh toán điện tử trực tiếp</div>
+                            <div style="font-weight: 700;">Chuyển khoản qua mã QR</div>
+                            <div style="font-size: 13px; color: var(--text-muted);">Đặt hàng xong sẽ hiện mã VietQR của từng gian hàng</div>
                         </div>
                     </div>
 
@@ -98,7 +100,7 @@
 
             <!-- Right: Order Review -->
             <div>
-                <div class="checkout-card" style="position: sticky; top: 90px;">
+                <div class="checkout-card checkout-summary">
                     <h3 style="font-size: 18px; font-weight: 800; margin-bottom: 20px;">Đơn hàng của bạn</h3>
                     <div id="checkoutItemsReview"></div>
                     <hr style="border: none; border-top: 1px solid var(--border-color); margin: 18px 0;">
@@ -108,12 +110,21 @@
                     </div>
                     <div style="display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 14px;">
                         <span style="color: var(--text-muted);">Phí vận chuyển</span>
-                        <span style="font-weight: 600; color: var(--success);">Miễn phí</span>
+                        <span style="font-weight: 600;" id="checkoutShipping">0 ₫</span>
                     </div>
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 14px;">
+                        <span style="color: var(--text-muted);">Giảm giá</span>
+                        <span style="font-weight: 600; color: var(--success);" id="checkoutDiscount">0 ₫</span>
+                    </div>
+                    <div style="display: flex; gap: 8px; margin-top: 12px;">
+                        <input type="text" id="couponInput" class="form-control" placeholder="Mã giảm giá" maxlength="40">
+                        <button type="button" class="btn btn-outline btn-sm" onclick="applyCoupon()">Áp dụng</button>
+                    </div>
+                    <p id="couponMessage" role="status" style="font-size: 12px; margin-top: 6px;"></p>
                     <hr style="border: none; border-top: 1px solid var(--border-color); margin: 18px 0;">
                     <div style="display: flex; justify-content: space-between; margin-bottom: 24px; font-size: 18px;">
                         <span style="font-weight: 800;">Tổng thanh toán</span>
-                        <span style="font-weight: 800; color: #191716;" id="checkoutGrandTotal">0 ₫</span>
+                        <span style="font-weight: 800; color: var(--primary-accent);" id="checkoutGrandTotal">0 ₫</span>
                     </div>
                     <button class="btn btn-primary btn-lg" style="width: 100%;" onclick="submitCheckout()" data-i18n="place_order_btn">
                         Xác nhận đặt hàng
@@ -125,6 +136,7 @@
 
     <footer class="site-footer" id="siteFooter"></footer>
 
+    <script src="/js/i18n-en.js"></script>
     <script src="/js/translations.js"></script>
     <script src="/js/api.js"></script>
     <script src="/js/navbar.js"></script>
@@ -148,7 +160,7 @@
                              onclick="selectAddress(${addr.id}, this)">
                             <div style="display: flex; justify-content: space-between;">
                                 <strong style="font-size: 15px;">${escapeHtml(addr.recipientName)} (${escapeHtml(addr.recipientPhone)})</strong>
-                                ${addr.default ? '<span class="badge badge-dark">Mặc định</span>' : ''}
+                                ${addr.default ? '<span class="badge badge-warning">Mặc định</span>' : ''}
                             </div>
                             <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
                                 ${escapeHtml(addr.detail)}, ${escapeHtml(addr.ward)}, ${escapeHtml(addr.district)}, ${escapeHtml(addr.province)}
@@ -175,8 +187,7 @@
                 const cartRes = await apiRequest('/cart', 'GET', null, true);
                 if (cartRes && cartRes.data && cartRes.data.shopGroups) {
                     const review = document.getElementById('checkoutItemsReview');
-                    document.getElementById('checkoutSubtotal').innerText = formatPrice(cartRes.data.grandTotal);
-                    document.getElementById('checkoutGrandTotal').innerText = formatPrice(cartRes.data.grandTotal);
+                    await refreshQuote('');
 
                     let itemsHtml = '';
                     cartRes.data.shopGroups.forEach(group => {
@@ -196,6 +207,33 @@
                 }
             } catch (e) {
                 console.error(e);
+            }
+        }
+
+        let appliedCoupon = '';
+
+        // Số tiền do server tính, giống hệt lúc đặt hàng
+        async function refreshQuote(code) {
+            const quote = (await apiRequest(`/orders/quote?couponCode=${encodeURIComponent(code)}`, 'GET', null, true)).data;
+            document.getElementById('checkoutSubtotal').innerText = formatPrice(quote.subtotal);
+            document.getElementById('checkoutShipping').innerText = formatPrice(quote.shipping);
+            document.getElementById('checkoutDiscount').innerText = formatPrice(quote.discount);
+            document.getElementById('checkoutGrandTotal').innerText = formatPrice(quote.total);
+        }
+
+        async function applyCoupon() {
+            const code = document.getElementById('couponInput').value.trim();
+            const message = document.getElementById('couponMessage');
+            try {
+                await refreshQuote(code);
+                appliedCoupon = code;
+                message.style.color = 'var(--success)';
+                message.textContent = code ? 'Đã áp dụng mã giảm giá' : '';
+            } catch (e) {
+                appliedCoupon = '';
+                await refreshQuote('');
+                message.style.color = 'var(--danger)';
+                message.textContent = e.message;
             }
         }
 
@@ -229,27 +267,17 @@
                 const res = await apiRequest('/orders/checkout', 'POST', {
                     addressId: selectedAddressId,
                     paymentMethod: selectedPayment,
-                    note: note
+                    note: note,
+                    couponCode: appliedCoupon
                 }, true);
 
                 if (res && res.data) {
                     const order = res.data;
                     showToast('Đặt hàng thành công!', 'success');
 
-                    // Đơn đã tạo; nếu thanh toán lỗi thì báo rõ, khách thanh toán lại ở trang đơn hàng
-                    let delay = 800;
-                    if (selectedPayment === 'MOCK_ONLINE') {
-                        try {
-                            await apiRequest(`/payments/mock/confirm/${order.orderId}`, 'POST', null, true);
-                        } catch (payError) {
-                            showToast(`Chưa thanh toán được: ${payError.message}. Bạn có thể thanh toán lại ở trang đơn hàng.`, 'error');
-                            delay = 3000;
-                        }
-                    }
-
                     setTimeout(() => {
                         window.location.href = `/orders.html?successOrder=${order.orderCode}`;
-                    }, delay);
+                    }, 800);
                 }
             } catch (e) {
                 showToast(e.message || 'Lỗi khi đặt hàng!', 'error');

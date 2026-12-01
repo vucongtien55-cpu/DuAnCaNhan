@@ -83,6 +83,7 @@ public class SecurityConfig {
                                 "/js/**",
                                 "/assets/**",
                                 "/images/**",
+                                "/uploads/**",
                                 "/favicon.ico"
                         ).permitAll()
 
@@ -92,6 +93,8 @@ public class SecurityConfig {
                         // Public Endpoints
                         .requestMatchers("/api/v1/auth/**","/api/v1/health", "/actuator/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                        // Phải đặt trước rule GET công khai của /categories/**
+                        .requestMatchers("/api/v1/categories/admin/**").hasAuthority("ROLE_ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/products/**", "/api/v1/categories/**", "/api/v1/shops/**").permitAll()
 
                         // Hai ngoại lệ phải đặt trước rule /seller/**:

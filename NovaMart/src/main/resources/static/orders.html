@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Lịch sử đơn hàng - NovaMart</title>
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/guest.css">
     <style>
         .order-card {
             background: var(--bg-white);
@@ -46,11 +47,12 @@
         .status-CANCELLED { background: var(--danger-bg); color: var(--danger); }
     </style>
 </head>
-<body>
+<body class="guest">
     <header class="site-header" id="siteHeader"></header>
 
-    <div class="container section-block">
-        <h1 style="font-size: 26px; font-weight: 800; margin-bottom: 24px;" data-i18n="orders_title">Lịch sử đơn hàng</h1>
+    <div class="container page">
+        <nav class="breadcrumb"><a href="/index.html">Trang chủ</a><span>/</span><span>Đơn hàng của tôi</span></nav>
+        <h1 class="page-title" style="margin-bottom: 20px;">Lịch sử đơn hàng</h1>
         
         <div id="ordersContainer">
             <div style="text-align: center; padding: 60px;">Đang tải danh sách đơn hàng...</div>
@@ -58,7 +60,7 @@
     </div>
 
     <!-- Modal Cancel Order -->
-    <div id="cancelModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center;">
+    <div id="cancelModal" class="overlay" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center;">
         <div style="background: white; padding: 30px; border-radius: var(--radius-lg); width: 100%; max-width: 440px; box-shadow: var(--shadow-lg);">
             <h3 style="font-size: 18px; font-weight: 800; margin-bottom: 12px;">Hủy đơn hàng</h3>
             <p style="font-size: 14px; color: var(--text-muted); margin-bottom: 16px;">Vui lòng nhập lý do hủy đơn hàng:</p>
@@ -72,42 +74,74 @@
 
     <footer class="site-footer" id="siteFooter"></footer>
 
+    <script src="/js/i18n-en.js"></script>
     <script src="/js/translations.js"></script>
     <script src="/js/api.js"></script>
     <script src="/js/navbar.js"></script>
     <script>
         let currentCancelOrderId = null;
+        let cancellingParcel = false;
 
         const PAYMENT_LABELS = {
             PENDING: 'Chưa thanh toán',
             SUCCESS: 'Đã thanh toán',
             CANCELLED: 'Đã hủy, không phải thanh toán',
             PARTIAL_REFUND: 'Chờ hoàn tiền một phần',
-            REFUND_PENDING: 'Chờ hoàn tiền'
+            REFUND_PENDING: 'Chờ hoàn tiền',
+            REFUNDED: 'Đã hoàn tiền'
         };
+
+        // Số tiền thực phải trả: bỏ các kiện đã hủy. Đơn hủy toàn bộ vẫn hiện giá trị đơn ban đầu.
+        function payableTotal(order) {
+            if (order.status === 'CANCELLED') return order.grandTotal;
+            return (order.shopOrders || [])
+                .filter(so => so.status === 'CANCELLED')
+                .reduce((total, so) => total - (so.subtotal + (so.shippingFee || 0) - (so.discountAmount || 0)), order.grandTotal);
+        }
+
+        function feeLine(order) {
+            const discount = order.discountTotal
+                ? ` · <span>Giảm giá:</span> <strong>-${formatPrice(order.discountTotal)}</strong>` : '';
+            return `<div style="text-align: right; font-size: 13px; color: var(--text-muted); margin-top: 12px;">
+                <span>Phí vận chuyển:</span> <strong>${formatPrice(order.shippingTotal)}</strong>${discount}</div>`;
+        }
 
         function paymentLine(order) {
             if (!order.paymentStatus) return '';
-            const method = order.paymentMethod === 'COD' ? 'Khi nhận hàng (COD)' : 'Trực tuyến';
+            const method = order.paymentMethod === 'COD' ? 'Khi nhận hàng (COD)' : 'Chuyển khoản';
             const refund = order.refundAmount ? ` (${formatPrice(order.refundAmount)})` : '';
-            const canPay = order.paymentMethod === 'MOCK_ONLINE' && order.paymentStatus === 'PENDING'
-                && order.status !== 'CANCELLED';
             return `
                 <div style="display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 16px; font-size: 13px;">
                     <span>Thanh toán: ${method} · <strong>${escapeHtml(PAYMENT_LABELS[order.paymentStatus] || order.paymentStatus)}</strong>${refund}</span>
-                    ${canPay ? `<button class="btn btn-primary btn-sm" onclick="payOrder(${order.orderId}, this)">Thanh toán ngay</button>` : ''}
                 </div>`;
         }
 
-        async function payOrder(orderId, button) {
-            button.disabled = true;
-            try {
-                await apiRequest(`/payments/mock/confirm/${orderId}`, 'POST', null, true);
-                showToast('Thanh toán thành công!', 'success');
-            } catch (e) {
-                showToast(e.message || 'Thanh toán thất bại', 'error');
+        // Mỗi gian hàng nhận tiền vào tài khoản riêng nên mỗi kiện có một mã QR
+        function transferBox(order, so) {
+            if (order.paymentMethod !== 'MOCK_ONLINE') return '';
+            if (so.status === 'CANCELLED') {
+                return so.paymentReceived ? '<div class="transfer-note">Gian hàng đã nhận tiền, sẽ hoàn lại cho bạn.</div>' : '';
             }
-            loadMyOrders();
+            if (so.paymentReceived) {
+                return so.paymentSource === 'MANUAL_TEST'
+                    ? '<div class="transfer-note paid">Gian hàng đã xác nhận nhận tiền (thủ công, chế độ thử nghiệm).</div>'
+                    : '<div class="transfer-note paid">Gian hàng đã nhận được tiền.</div>';
+            }
+            if (!so.awaitingPayment) return '';
+            const t = so.transfer;
+            if (!t) return '<div class="transfer-note">Không còn mã thanh toán cho đơn này, vui lòng liên hệ gian hàng trước khi chuyển tiền.</div>';
+            return `
+                <div class="transfer">
+                    <img src="${escapeHtml(t.qrImage)}" alt="Mã VietQR">
+                    <dl>
+                        <dt>Ngân hàng</dt><dd data-no-i18n>${escapeHtml(t.bankName)}</dd>
+                        <dt>Số tài khoản</dt><dd data-no-i18n>${escapeHtml(t.accountNumber)}</dd>
+                        <dt>Chủ tài khoản</dt><dd data-no-i18n>${escapeHtml(t.accountName)}</dd>
+                        <dt>Số tiền</dt><dd class="transfer-amount">${formatPrice(t.amount)}</dd>
+                        <dt>Nội dung</dt><dd data-no-i18n>${escapeHtml(t.content)}</dd>
+                    </dl>
+                    <p class="transfer-hint">Quét mã bằng app ngân hàng, kiểm tra tên người nhận và số tiền trước khi chuyển. Gian hàng xử lý đơn sau khi tiền được xác nhận.</p>
+                </div>`;
         }
 
         async function loadMyOrders() {
@@ -141,7 +175,7 @@
                                 <span style="font-size: 13px; color: var(--text-muted);">${formatDate(order.createdAt)}</span>
                             </div>
                             <div style="display: flex; align-items: center; gap: 12px;">
-                                <span class="status-badge status-${escapeHtml(order.status)}">${escapeHtml(order.status)}</span>
+                                <span class="status-badge status-${escapeHtml(order.status)}">${escapeHtml(statusLabel('order', order.status))}</span>
                                 ${(order.status === 'PENDING' || order.status === 'PROCESSING')
                                     && !(order.shopOrders || []).some(so => so.status === 'SHIPPING') ? `
                                     <button class="btn btn-outline btn-sm" onclick="openCancelModal(${order.orderId})" style="color: var(--danger); border-color: var(--danger);">
@@ -161,22 +195,30 @@
                                 <div class="sub-order-box">
                                     <div style="display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 13px;">
                                         <strong>🏪 Gian hàng: ${escapeHtml(so.shopName)}</strong>
-                                        <span class="status-badge status-${escapeHtml(so.status)}">${escapeHtml(so.status)}</span>
+                                        <span class="status-badge status-${escapeHtml(so.status)}">${escapeHtml(statusLabel('shopOrder', so.status))}</span>
                                     </div>
                                     ${so.items ? so.items.map(it => `
                                         <div style="display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px;">
                                             <div>${escapeHtml(it.productName)} (${escapeHtml(it.variantName)}) x ${it.quantity}</div>
-                                            <div style="font-weight: 700;">${formatPrice(it.lineTotal)}</div>
+                                            <div style="font-weight: 700; white-space: nowrap; margin-left: 12px;">${formatPrice(it.lineTotal)}</div>
                                         </div>
                                     `).join('') : ''}
+                                    ${transferBox(order, so)}
+                                    ${order.shopOrders.length > 1 && !['SHIPPING', 'DELIVERED', 'CANCELLED'].includes(so.status) ? `
+                                        <div style="text-align: right; margin-top: 8px;">
+                                            <button class="btn btn-outline btn-sm" style="color: var(--danger);"
+                                                    onclick="openCancelModal(${so.shopOrderId}, true)">Hủy kiện này</button>
+                                        </div>
+                                    ` : ''}
                                 </div>
                             `).join('') : ''}
 
+                            ${feeLine(order)}
                             ${paymentLine(order)}
 
                             <div style="display: flex; justify-content: flex-end; align-items: center; gap: 16px; margin-top: 20px; font-size: 16px;">
                                 <span>Tổng thanh toán:</span>
-                                <strong style="font-size: 20px; color: #191716;">${formatPrice(order.grandTotal)}</strong>
+                                <strong style="font-size: 20px; color: var(--primary-accent);">${formatPrice(payableTotal(order))}</strong>
                             </div>
                         </div>
                     </div>
@@ -187,8 +229,10 @@
             }
         }
 
-        function openCancelModal(orderId) {
+        // parcelOnly: hủy riêng kiện của một gian hàng, không phải cả đơn
+        function openCancelModal(orderId, parcelOnly = false) {
             currentCancelOrderId = orderId;
+            cancellingParcel = parcelOnly;
             document.getElementById('cancelReasonInput').value = '';
             const modal = document.getElementById('cancelModal');
             modal.style.display = 'flex';
@@ -204,7 +248,8 @@
             const reason = document.getElementById('cancelReasonInput').value.trim() || 'Khách hàng yêu cầu hủy đơn';
 
             try {
-                await apiRequest(`/orders/${currentCancelOrderId}/cancel?reason=${encodeURIComponent(reason)}`, 'POST', null, true);
+                const path = cancellingParcel ? '/orders/shop-orders' : '/orders';
+                await apiRequest(`${path}/${currentCancelOrderId}/cancel?reason=${encodeURIComponent(reason)}`, 'POST', null, true);
                 showToast('Hủy đơn hàng thành công!', 'success');
                 closeCancelModal();
                 loadMyOrders();

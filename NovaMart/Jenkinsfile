@@ -1,0 +1,62 @@
+// =====================================================================
+// Jenkinsfile - NovaMart (Spring Boot + Gradle)
+// Jenkins job "Pipeline script from SCM", Script Path: NovaMart/Jenkinsfile
+//
+// Test tích hợp cần một PostgreSQL riêng. Muốn chạy, đặt cho job các biến:
+//   TEST_DB_URL (tên database phải chứa "test"), TEST_DB_USERNAME, TEST_DB_PASSWORD
+// Không đặt thì chỉ chạy unit test, test tích hợp được bỏ qua.
+// =====================================================================
+pipeline {
+    agent any
+
+    environment {
+        PROJECT_DIR = 'NovaMart'
+    }
+
+    options {
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+        timeout(time: 30, unit: 'MINUTES')
+        disableConcurrentBuilds()
+    }
+
+    triggers {
+        pollSCM('H/5 * * * *')
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Build') {
+            steps {
+                dir("${PROJECT_DIR}") {
+                    sh 'chmod +x gradlew'
+                    sh './gradlew clean assemble --no-daemon'
+                }
+            }
+        }
+
+        stage('Test') {
+            steps {
+                dir("${PROJECT_DIR}") {
+                    sh './gradlew test --no-daemon'
+                }
+            }
+            post {
+                always {
+                    junit testResults: "${PROJECT_DIR}/build/test-results/test/*.xml",
+                          allowEmptyResults: true
+                }
+            }
+        }
+
+        stage('Archive') {
+            steps {
+                archiveArtifacts artifacts: "${PROJECT_DIR}/build/libs/*.jar", fingerprint: true
+            }
+        }
+    }
+}

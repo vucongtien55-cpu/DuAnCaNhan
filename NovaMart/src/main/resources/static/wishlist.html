@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Yêu thích - NovaMart</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/guest.css">
+</head>
+<body class="guest">
+    <header class="site-header" id="siteHeader"></header>
+
+    <div class="container page">
+        <nav class="breadcrumb"><a href="/index.html">Trang chủ</a><span>/</span><span>Yêu thích</span></nav>
+        <h1 class="page-title" style="margin-bottom: 20px;">Sản phẩm yêu thích</h1>
+        <div class="product-grid" id="wishlistGrid"><div class="empty-note">Đang tải...</div></div>
+    </div>
+
+    <footer class="site-footer" id="siteFooter"></footer>
+
+    <script src="/js/i18n-en.js"></script>
+    <script src="/js/translations.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/navbar.js"></script>
+    <script src="/js/guest.js"></script>
+    <script>
+        async function loadWishlist() {
+            if (!isLoggedIn()) {
+                window.location.href = '/login.html';
+                return;
+            }
+            const grid = document.getElementById('wishlistGrid');
+            try {
+                const products = (await apiRequest('/wishlist', 'GET', null, true)).data;
+                grid.innerHTML = products.map(p => `
+                    <div class="wish-item">
+                        ${productCard(p)}
+                        <button type="button" class="btn btn-outline btn-sm" onclick="removeFromWishlist(${Number(p.id)})">Bỏ thích</button>
+                    </div>
+                `).join('') || '<div class="empty-note">Bạn chưa thích sản phẩm nào.</div>';
+            } catch (e) {
+                grid.innerHTML = `<div class="empty-note">${escapeHtml(e.message)}</div>`;
+            }
+        }
+
+        async function removeFromWishlist(id) {
+            try {
+                await apiRequest(`/wishlist/${id}`, 'DELETE', null, true);
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+            loadWishlist();
+        }
+
+        document.addEventListener('DOMContentLoaded', loadWishlist);
+    </script>
+</body>
+</html>

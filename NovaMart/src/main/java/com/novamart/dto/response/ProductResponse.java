@@ -34,6 +34,10 @@ public class ProductResponse {
 
     // Trạng thái (DRAFT, ACTIVE, INACTIVE...)
     private String status;
+    private String approvalNote; // lý do bị từ chối kiểm duyệt
+
+    private double averageRating;
+    private long reviewCount;
 
     // Khoảng giá hiển thị (giá nhỏ nhất và lớn nhất trong các biến thể)
     private BigDecimal minPrice;

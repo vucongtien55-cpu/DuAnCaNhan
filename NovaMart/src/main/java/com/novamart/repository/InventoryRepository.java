@@ -16,6 +16,11 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long> {
     // Tìm thông tin tồn kho theo ID của biến thể sản phẩm
     Optional<Inventory> findByVariantId(Long variantId);
 
+    // Số biến thể sắp hết hàng của một gian hàng
+    @Query("SELECT COUNT(i) FROM Inventory i WHERE i.variant.product.shop.id = :shopId AND i.quantityAvailable < :threshold "
+            + "AND i.variant.active = true AND i.variant.product.status <> 'DELETED'")
+    long countLowStock(@Param("shopId") Long shopId, @Param("threshold") int threshold);
+
     // Khóa bi quan (Pessimistic Write Lock) ngăn chặn race condition khi đặt hàng / trừ kho
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT i FROM Inventory i WHERE i.variant.id = :variantId")

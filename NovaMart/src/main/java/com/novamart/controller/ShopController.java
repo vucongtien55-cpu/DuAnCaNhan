@@ -50,6 +50,29 @@ public class ShopController {
         return ResponseEntity.ok(ApiResponse.success("Lấy thông tin gian hàng thành công", shop));
     }
 
+    // Public API: Trang gian hàng theo ID
+    @GetMapping("/shops/by-id/{id}")
+    public ResponseEntity<ApiResponse<ShopResponse>> getShopById(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success("Lấy thông tin gian hàng thành công", shopService.getShopById(id)));
+    }
+
+    // Seller API: Sửa thông tin gian hàng của mình
+    @PutMapping("/seller/shops/me")
+    @PreAuthorize("hasAuthority('ROLE_SELLER')")
+    public ResponseEntity<ApiResponse<ShopResponse>> updateMyShop(
+            Authentication authentication,
+            @Valid @RequestBody com.novamart.dto.request.UpdateShopRequest request) {
+        ShopResponse shop = shopService.updateMyShop(authentication.getName(), request);
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật gian hàng thành công", shop));
+    }
+
+    // Seller API: số liệu tổng quan cho trang Kênh Người Bán
+    @GetMapping("/seller/stats")
+    @PreAuthorize("hasAuthority('ROLE_SELLER')")
+    public ResponseEntity<ApiResponse<com.novamart.dto.response.SellerStatsResponse>> getMyStats(Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.success(shopService.getMyStats(authentication.getName())));
+    }
+
     /**
      * Admin API: Lấy danh sách các gian hàng theo trạng thái lọc
      * @param status Mặc định là 'PENDING' để xem các đơn đăng ký chờ duyệt.

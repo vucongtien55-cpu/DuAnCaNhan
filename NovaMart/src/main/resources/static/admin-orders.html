@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản lý đơn hàng - Admin Portal</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body class="admin">
+    <div class="container">
+        <h1 style="font-size: 26px; font-weight: 800; margin-bottom: 16px;">Quản lý đơn hàng</h1>
+        <div class="admin-filters">
+            <select id="statusFilter" class="form-control" onchange="table.load(0)">
+                <option value="">Tất cả trạng thái</option>
+                <option value="PENDING">Chờ xác nhận</option>
+                <option value="PROCESSING">Đang xử lý</option>
+                <option value="COMPLETED">Hoàn tất</option>
+                <option value="CANCELLED">Đã hủy</option>
+            </select>
+        </div>
+        <div class="admin-table-card">
+            <table class="admin-table">
+                <thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Gian hàng</th><th>Tổng tiền</th><th>Trạng thái</th><th>Thanh toán</th><th>Thao tác</th></tr></thead>
+                <tbody id="adminTbody"><tr><td colspan="7" style="text-align: center; padding: 40px;">Đang tải...</td></tr></tbody>
+            </table>
+        </div>
+        <div class="admin-pager" id="adminPager"></div>
+    </div>
+
+    <script src="/js/i18n-en.js"></script>
+    <script src="/js/translations.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/navbar.js"></script>
+    <script src="/js/admin-layout.js"></script>
+    <script src="/js/admin-table.js"></script>
+    <script>
+        const PAYMENT = {
+            PENDING: 'Chưa thanh toán', SUCCESS: 'Đã thanh toán', CANCELLED: 'Đã hủy, không phải thanh toán',
+            PARTIAL_REFUND: 'Chờ hoàn tiền một phần', REFUND_PENDING: 'Chờ hoàn tiền', REFUNDED: 'Đã hoàn tiền'
+        };
+
+        const table = createAdminTable({
+            columns: 7,
+            emptyText: 'Không có đơn hàng nào.',
+            buildPath: page => `/admin/orders?page=${page}&size=20&status=${document.getElementById('statusFilter').value}`,
+            renderRow: o => {
+                const open = o.status === 'PENDING' || o.status === 'PROCESSING';
+                const refund = o.paymentStatus === 'REFUND_PENDING' || o.paymentStatus === 'PARTIAL_REFUND';
+                const collect = o.paymentMethod === 'COD' && o.paymentStatus === 'PENDING' && o.status !== 'CANCELLED';
+                return `<tr>
+                    <td data-no-i18n>${escapeHtml(o.orderCode)}<div class="muted">${formatDate(o.createdAt)}</div></td>
+                    <td data-no-i18n>${escapeHtml(o.customerEmail)}</td>
+                    <td data-no-i18n>${o.shopOrders.map(so => escapeHtml(so.shopName)).join('<br>')}</td>
+                    <td>${formatPrice(o.grandTotal)}</td>
+                    <td><span class="status-badge status-${escapeHtml(o.status)}">${escapeHtml(statusLabel('order', o.status))}</span></td>
+                    <td>${escapeHtml(PAYMENT[o.paymentStatus] || '-')}${refund ? `<div class="muted">${formatPrice(o.refundAmount)}</div>` : ''}</td>
+                    <td>
+                        ${refund ? `<button class="btn btn-primary btn-sm" onclick="markRefunded(${o.orderId})">Đã hoàn tiền</button>` : ''}
+                        ${collect ? `<button class="btn btn-outline btn-sm" onclick="collectCod(${o.orderId})">Đã thu COD</button>` : ''}
+                        ${open ? `<button class="btn btn-outline btn-sm" style="color: var(--danger);" onclick="cancelOrder(${o.orderId})">Hủy đơn</button>` : ''}
+                    </td>
+                </tr>`;
+            }
+        });
+
+        async function markRefunded(id) {
+            if (!await askConfirm('Xác nhận bạn đã chuyển tiền hoàn cho khách?')) return;
+            table.act(`/admin/orders/${id}/refunded`, 'PATCH', 'Đã ghi nhận hoàn tiền');
+        }
+
+        async function collectCod(id) {
+            if (!await askConfirm('Xác nhận đã thu tiền COD của đơn này?')) return;
+            table.act(`/payments/admin/cod-collected/${id}`, 'PATCH', 'Đã xác nhận thu tiền đơn COD');
+        }
+
+        async function cancelOrder(id) {
+            const reason = await askText('Nhập lý do hủy đơn:');
+            if (!reason) return;
+            table.act(`/orders/${id}/cancel?reason=${encodeURIComponent(reason)}`, 'POST', 'Hủy đơn hàng thành công!');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => table.load(0));
+    </script>
+</body>
+</html>

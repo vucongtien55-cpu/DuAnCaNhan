@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản lý người dùng - Admin Portal</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body class="admin">
+    <div class="container">
+        <h1 style="font-size: 26px; font-weight: 800; margin-bottom: 16px;">Quản lý người dùng</h1>
+        <div class="admin-filters">
+            <input type="search" id="keyword" class="form-control" placeholder="Tìm theo email hoặc họ tên"
+                   onkeydown="if (event.key === 'Enter') table.load(0)">
+            <button class="btn btn-primary btn-sm" onclick="table.load(0)">Tìm kiếm</button>
+        </div>
+        <div class="admin-table-card">
+            <table class="admin-table">
+                <thead><tr><th>Họ và tên</th><th>Email</th><th>Số điện thoại</th><th>Vai trò</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                <tbody id="adminTbody"><tr><td colspan="6" style="text-align: center; padding: 40px;">Đang tải...</td></tr></tbody>
+            </table>
+        </div>
+        <div class="admin-pager" id="adminPager"></div>
+    </div>
+
+    <script src="/js/i18n-en.js"></script>
+    <script src="/js/translations.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/navbar.js"></script>
+    <script src="/js/admin-layout.js"></script>
+    <script src="/js/admin-table.js"></script>
+    <script>
+        const table = createAdminTable({
+            columns: 6,
+            emptyText: 'Không có người dùng nào.',
+            buildPath: page => `/admin/users?page=${page}&size=20&q=${encodeURIComponent(document.getElementById('keyword').value.trim())}`,
+            renderRow: u => {
+                const locked = u.status === 'LOCKED';
+                const isAdmin = u.roles.includes('ROLE_ADMIN');
+                return `<tr>
+                    <td data-no-i18n>${escapeHtml(u.fullName)}</td>
+                    <td data-no-i18n>${escapeHtml(u.email)}</td>
+                    <td>${escapeHtml(u.phone || '-')}</td>
+                    <td>${u.roles.map(r => `<span class="badge badge-dark">${escapeHtml(statusLabel('role', r))}</span>`).join(' ')}</td>
+                    <td><span class="badge badge-${locked ? 'danger' : 'success'}">${locked ? 'Đã khóa' : 'Đang hoạt động'}</span></td>
+                    <td>${isAdmin ? '' : `<button class="btn btn-outline btn-sm" onclick="setLocked(${u.id}, ${!locked})">${locked ? 'Mở khóa' : 'Khóa'}</button>`}</td>
+                </tr>`;
+            }
+        });
+
+        async function setLocked(id, locked) {
+            if (!await askConfirm(locked ? 'Khóa tài khoản này? Người dùng sẽ bị đăng xuất.' : 'Mở khóa tài khoản này?')) return;
+            table.act(`/admin/users/${id}/lock?locked=${locked}`, 'PATCH', locked ? 'Đã khóa tài khoản' : 'Đã mở khóa tài khoản');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => table.load(0));
+    </script>
+</body>
+</html>

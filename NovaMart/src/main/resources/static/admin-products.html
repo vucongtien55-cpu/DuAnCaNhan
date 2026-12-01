@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kiểm duyệt sản phẩm - Admin Portal</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body class="admin">
+    <div class="container">
+        <h1 style="font-size: 26px; font-weight: 800; margin-bottom: 16px;">Kiểm duyệt sản phẩm</h1>
+        <div class="admin-filters">
+            <input type="search" id="keyword" class="form-control" placeholder="Tên sản phẩm"
+                   onkeydown="if (event.key === 'Enter') table.load(0)">
+            <select id="statusFilter" class="form-control" onchange="table.load(0)">
+                <option value="">Tất cả trạng thái</option>
+                <option value="ACTIVE">Đang bán</option>
+                <option value="INACTIVE">Tạm ẩn</option>
+                <option value="REJECTED">Bị từ chối</option>
+            </select>
+            <button class="btn btn-primary btn-sm" onclick="table.load(0)">Tìm kiếm</button>
+        </div>
+        <div class="admin-table-card">
+            <table class="admin-table">
+                <thead><tr><th>Sản phẩm</th><th>Gian hàng</th><th>Danh mục</th><th>Giá</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                <tbody id="adminTbody"><tr><td colspan="6" style="text-align: center; padding: 40px;">Đang tải...</td></tr></tbody>
+            </table>
+        </div>
+        <div class="admin-pager" id="adminPager"></div>
+    </div>
+
+    <script src="/js/i18n-en.js"></script>
+    <script src="/js/translations.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/navbar.js"></script>
+    <script src="/js/admin-layout.js"></script>
+    <script src="/js/admin-table.js"></script>
+    <script>
+        const table = createAdminTable({
+            columns: 6,
+            emptyText: 'Không có sản phẩm nào.',
+            buildPath: page => `/admin/products?page=${page}&size=20&status=${document.getElementById('statusFilter').value}`
+                + `&q=${encodeURIComponent(document.getElementById('keyword').value.trim())}`,
+            renderRow: p => `<tr>
+                <td data-no-i18n>
+                    <img src="${safeImageUrl(p.imageUrls && p.imageUrls[0])}" alt="" class="admin-thumb">
+                    <strong>${escapeHtml(p.name)}</strong>
+                    <div class="muted">${escapeHtml((p.description || '').slice(0, 120))}</div>
+                </td>
+                <td data-no-i18n>${escapeHtml(p.shopName)}</td>
+                <td data-no-i18n>${escapeHtml(p.categoryName)}</td>
+                <td>${formatPrice(p.minPrice)}</td>
+                <td>
+                    <span class="badge badge-${p.status === 'ACTIVE' ? 'success' : 'dark'}">${escapeHtml(statusLabel('product', p.status))}</span>
+                    ${p.approvalNote ? `<div class="muted" data-no-i18n>${escapeHtml(p.approvalNote)}</div>` : ''}
+                </td>
+                <td>${p.status === 'REJECTED'
+                    ? `<button class="btn btn-primary btn-sm" onclick="restore(${p.id})">Cho bán lại</button>`
+                    : `<button class="btn btn-outline btn-sm" style="color: var(--danger);" onclick="reject(${p.id})">Từ chối</button>`}</td>
+            </tr>`
+        });
+
+        async function reject(id) {
+            const reason = await askText('Nhập lý do từ chối sản phẩm:');
+            if (!reason) return;
+            table.act(`/seller/products/${id}/status?status=REJECTED&note=${encodeURIComponent(reason)}`, 'PATCH', 'Đã từ chối sản phẩm');
+        }
+
+        function restore(id) {
+            table.act(`/seller/products/${id}/status?status=ACTIVE`, 'PATCH', 'Đã cho sản phẩm bán lại');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => table.load(0));
+    </script>
+</body>
+</html>

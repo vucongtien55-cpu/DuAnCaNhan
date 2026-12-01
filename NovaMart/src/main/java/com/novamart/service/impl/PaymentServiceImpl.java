@@ -49,46 +49,6 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     @Transactional
-    public PaymentResponse confirmMockPayment(String userEmail, Long orderId) {
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
-
-        // Khóa đơn để thanh toán không chạy chen với thao tác hủy
-        Order order = orderRepository.findByIdWithLock(orderId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
-
-        boolean isAdmin = user.getRoles().stream().anyMatch(r -> r.getName() == RoleName.ROLE_ADMIN);
-        boolean isOwner = order.getCustomer().getId().equals(user.getId());
-
-        // Chống lỗ hổng IDOR: Chỉ chủ đơn hàng hoặc Admin mới được xác nhận thanh toán
-        if (!isOwner && !isAdmin) {
-            throw new BadRequestException("Bạn không có quyền xác nhận thanh toán cho đơn hàng này!");
-        }
-
-        Payment payment = paymentRepository.findByOrderId(orderId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông tin thanh toán"));
-
-        if (!"MOCK_ONLINE".equals(payment.getMethod())) {
-            throw new BadRequestException("Đơn hàng này không dùng thanh toán trực tuyến!");
-        }
-        requirePayable(order, payment);
-
-        payment.setStatus("SUCCESS");
-        payment.setPaidAt(LocalDateTime.now());
-        payment.setProviderReference("MOCK-PAY-" + System.currentTimeMillis());
-        Payment savedPayment = paymentRepository.save(payment);
-
-        // Cập nhật trạng thái đơn hàng sang PROCESSING khi thanh toán thành công
-        if ("PENDING".equals(order.getStatus())) {
-            order.setStatus("PROCESSING");
-            orderRepository.save(order);
-        }
-
-        return mapToResponse(savedPayment);
-    }
-
-    @Override
-    @Transactional
     public PaymentResponse markCodAsCollected(Long orderId) {
         Order order = orderRepository.findByIdWithLock(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
@@ -116,6 +76,23 @@ public class PaymentServiceImpl implements PaymentService {
         return mapToResponse(savedPayment);
     }
 
+    @Override
+    @Transactional
+    public PaymentResponse markRefunded(Long orderId) {
+        orderRepository.findByIdWithLock(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
+        Payment payment = paymentRepository.findByOrderId(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông tin thanh toán"));
+
+        if (!"REFUND_PENDING".equals(payment.getStatus()) && !"PARTIAL_REFUND".equals(payment.getStatus())) {
+            throw new BadRequestException("Đơn hàng này không có khoản tiền nào đang chờ hoàn!");
+        }
+        // amount là số tiền sàn còn giữ: trừ đi để lần hủy sau chỉ tính phần phát sinh thêm
+        payment.setAmount(payment.getAmount().subtract(payment.getRefundAmount()));
+        payment.setStatus("REFUNDED");
+        return mapToResponse(paymentRepository.save(payment));
+    }
+
     // Chỉ thu tiền một lần, và không thu cho đơn đã hủy
     private void requirePayable(Order order, Payment payment) {
         if ("CANCELLED".equals(order.getStatus())) {
@@ -134,26 +111,49 @@ public class PaymentServiceImpl implements PaymentService {
             return;
         }
 
+        // Giá trị một kiện = tiền hàng + phí ship - phần giảm giá của kiện đó
         BigDecimal cancelled = shopOrders.stream()
                 .filter(so -> "CANCELLED".equals(so.getStatus()))
-                .map(ShopOrder::getSubtotal)
+                .map(PaymentServiceImpl::valueOf)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         // Số tiền khách thực sự phải trả sau khi bỏ các kiện đã hủy
         BigDecimal payable = order.getGrandTotal().subtract(cancelled);
         boolean nothingLeft = payable.signum() <= 0;
 
         if ("PENDING".equals(payment.getStatus())) {
+            // Chuyển khoản: kiện đã nhận tiền rồi mới bị hủy thì shop phải hoàn lại phần đó
+            BigDecimal refundDue = shopOrders.stream()
+                    .filter(so -> "CANCELLED".equals(so.getStatus()) && so.getPaymentReceivedAt() != null)
+                    .map(PaymentServiceImpl::valueOf)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
             if (nothingLeft) {
-                payment.setStatus("CANCELLED");
+                if (refundDue.signum() > 0) {
+                    payment.setAmount(refundDue);
+                    payment.setRefundAmount(refundDue);
+                    payment.setStatus("REFUND_PENDING");
+                } else {
+                    payment.setStatus("CANCELLED");
+                }
             } else {
                 payment.setAmount(payable);
                 boolean allFinished = shopOrders.stream()
                         .allMatch(so -> "DELIVERED".equals(so.getStatus()) || "CANCELLED".equals(so.getStatus()));
+                boolean allReceived = "MOCK_ONLINE".equals(payment.getMethod()) && shopOrders.stream()
+                        .filter(so -> !"CANCELLED".equals(so.getStatus()))
+                        .allMatch(so -> so.getPaymentReceivedAt() != null);
                 // COD: giao xong hết nghĩa là đã thu tiền
                 if (allFinished && "COD".equals(payment.getMethod())) {
                     payment.setStatus("SUCCESS");
                     payment.setPaidAt(LocalDateTime.now());
                     payment.setProviderReference("COD-DELIVERED-" + System.currentTimeMillis());
+                } else if (allReceived) {
+                    payment.setStatus(refundDue.signum() > 0 ? "PARTIAL_REFUND" : "SUCCESS");
+                    if (refundDue.signum() > 0) {
+                        payment.setAmount(payable.add(refundDue));
+                        payment.setRefundAmount(refundDue);
+                    }
+                    payment.setPaidAt(LocalDateTime.now());
+                    payment.setProviderReference("BANK-SELLER-" + System.currentTimeMillis());
                 }
             }
         } else if (!"CANCELLED".equals(payment.getStatus())) {
@@ -165,6 +165,14 @@ public class PaymentServiceImpl implements PaymentService {
             }
         }
         paymentRepository.save(payment);
+    }
+
+    private static BigDecimal valueOf(ShopOrder so) {
+        return so.getSubtotal().add(orZero(so.getShippingFee())).subtract(orZero(so.getDiscountAmount()));
+    }
+
+    private static BigDecimal orZero(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 
     private PaymentResponse mapToResponse(Payment payment) {

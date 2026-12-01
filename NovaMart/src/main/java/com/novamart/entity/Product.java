@@ -44,6 +44,10 @@ public class Product {
     @Column(name = "ngay_cap_nhat")
     private LocalDateTime updatedAt;
 
+    // Giá thấp nhất trong các biến thể, tính khi truy vấn: dùng để lọc và sắp xếp theo giá
+    @org.hibernate.annotations.Formula("(SELECT MIN(v.gia_ban) FROM bien_the_san_pham v WHERE v.san_pham_id = id AND v.dang_ban = true)")
+    private java.math.BigDecimal lowestPrice;
+
     @PrePersist
     protected void onCreate() {
         this.createdAt = LocalDateTime.now();
