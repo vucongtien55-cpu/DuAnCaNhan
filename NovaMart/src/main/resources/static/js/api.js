@@ -264,6 +264,12 @@ const askConfirm = message => openDialog(message, false);
 // Trả về nội dung đã nhập, hoặc null nếu người dùng hủy
 const askText = message => openDialog(message, true);
 
+// "3.890.000 ₫ - 6.680.000 ₫" khi các phân loại có giá khác nhau
+function priceText(product) {
+    const min = formatPrice(product.minPrice);
+    return Number(product.maxPrice) > Number(product.minPrice) ? `${min} - ${formatPrice(product.maxPrice)}` : min;
+}
+
 // Escape ký tự đặc biệt trước khi chèn dữ liệu người dùng vào innerHTML (chống XSS)
 function escapeHtml(value) {
     if (value === undefined || value === null) return '';

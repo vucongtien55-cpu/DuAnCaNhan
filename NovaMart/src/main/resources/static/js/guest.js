@@ -23,6 +23,7 @@ function isSoldOut(product) {
 }
 
 function productCard(p) {
+    const ranged = Number(p.maxPrice) > Number(p.minPrice);
     const url = `/product-detail.html?id=${Number(p.id)}`;
     const image = safeImageUrl(p.imageUrls && p.imageUrls[0], '');
     const discount = discountPercent(p);
@@ -44,8 +45,8 @@ function productCard(p) {
                     ? `<span class="star">★</span> ${Number(p.averageRating).toFixed(1)} (${Number(p.reviewCount)})`
                     : ''}</div>
                 <div class="p-price-row">
-                    <span class="p-price">${formatPrice(p.minPrice)}</span>
-                    ${discount > 0 ? `<span class="p-old">${formatPrice(cheapestVariant(p).compareAtPrice)}</span>` : ''}
+                    <span class="p-price">${priceText(p)}</span>
+                    ${discount > 0 && !ranged ? `<span class="p-old">${formatPrice(cheapestVariant(p).compareAtPrice)}</span>` : ''}
                 </div>
             </div>
         </a>

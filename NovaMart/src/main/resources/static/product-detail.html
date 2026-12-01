@@ -47,14 +47,16 @@
             }
             variants = (currentProduct.variants || []).filter(v => v.active);
             const previousId = selectedVariant && selectedVariant.id;
-            selectedVariant = variants.find(v => v.id === previousId)
-                || variants.find(v => v.stockAvailable > 0) || variants[0] || null;
+            // Nhiều phân loại thì để khách tự chọn, trước đó hiện khoảng giá
+            selectedVariant = variants.find(v => v.id === previousId) || (variants.length === 1 ? variants[0] : null);
             renderDetail();
         }
 
         function renderDetail() {
             const p = currentProduct;
-            const images = (p.imageUrls || []).map(url => safeImageUrl(url, '')).filter(Boolean);
+            // Ảnh chung của sản phẩm cộng ảnh riêng của các phân loại
+            const images = [...new Set([...(p.imageUrls || []), ...variants.map(v => v.imageUrl)]
+                .map(url => safeImageUrl(url, '')).filter(Boolean))];
             document.title = `${p.name} - NovaMart`;
 
             byId('productDetailContainer').innerHTML = `
@@ -93,8 +95,9 @@
                         <div class="field-label">Chọn phân loại</div>
                         <div class="variants">
                             ${variants.map(v => `
-                                <button type="button" class="variant" data-id="${Number(v.id)}" data-no-i18n
-                                        onclick="selectVariant(${Number(v.id)})">${escapeHtml(v.variantName)}</button>
+                                <button type="button" class="variant ${v.stockAvailable <= 0 ? 'sold-out' : ''}" data-id="${Number(v.id)}" data-no-i18n
+                                        onclick="selectVariant(${Number(v.id)})">${safeImageUrl(v.imageUrl, '')
+                                            ? `<img src="${safeImageUrl(v.imageUrl, '')}" alt="">` : ''}${escapeHtml(v.variantName)}</button>
                             `).join('')}
                         </div>
 
@@ -230,24 +233,24 @@
             document.querySelectorAll('.thumb').forEach(t => t.classList.toggle('active', t === button));
         }
 
-        // Cập nhật giá, tồn kho, nút mua theo phân loại đang chọn
+        // Cập nhật giá, tồn kho, nút mua theo phân loại đang chọn; chưa chọn thì hiện khoảng giá
         function showVariant() {
             const v = selectedVariant;
-            const stock = v ? v.stockAvailable : 0;
+            const stock = v ? v.stockAvailable : variants.reduce((sum, item) => sum + Math.max(0, item.stockAvailable), 0);
             const off = v && v.compareAtPrice > v.price ? Math.round((1 - v.price / v.compareAtPrice) * 100) : 0;
 
-            byId('displayPrice').textContent = formatPrice(v ? v.price : currentProduct.minPrice);
+            byId('displayPrice').textContent = v ? formatPrice(v.price) : priceText(currentProduct);
             byId('oldPrice').textContent = off ? formatPrice(v.compareAtPrice) : '';
             byId('offBadge').textContent = off ? `-${off}%` : '';
             byId('offBadge').hidden = !off;
 
             const badge = byId('stockBadge');
-            badge.textContent = stock <= 0 ? 'Hết hàng' : stock <= 5 ? `Chỉ còn ${stock} sản phẩm` : `Còn hàng: ${stock} sản phẩm`;
-            badge.className = `stock${stock <= 0 ? ' out' : stock <= 5 ? ' low' : ''}`;
+            badge.textContent = stock <= 0 ? 'Hết hàng' : v && stock <= 5 ? `Chỉ còn ${stock} sản phẩm` : `Còn hàng: ${stock} sản phẩm`;
+            badge.className = `stock${stock <= 0 ? ' out' : v && stock <= 5 ? ' low' : ''}`;
 
             byId('qtyInput').value = 1;
             byId('addBtn').disabled = byId('buyBtn').disabled = stock <= 0;
-            byId('specSku').textContent = v ? v.sku : '';
+            byId('specSku').textContent = v ? v.sku : '—';
             document.querySelectorAll('.variant').forEach(el => {
                 const active = !!v && Number(el.dataset.id) === v.id;
                 el.classList.toggle('active', active);
@@ -255,14 +258,26 @@
             });
         }
 
+        // Bấm lại phân loại đang chọn để bỏ chọn
         function selectVariant(variantId) {
-            selectedVariant = variants.find(v => v.id === variantId);
+            selectedVariant = selectedVariant && selectedVariant.id === variantId ? null : variants.find(v => v.id === variantId);
             showVariant();
+            const src = selectedVariant && safeImageUrl(selectedVariant.imageUrl, '');
+            const main = byId('mainImage');
+            if (src && main) {
+                main.src = selectedVariant.imageUrl;
+                document.querySelectorAll('.thumb').forEach(t =>
+                    t.classList.toggle('active', t.querySelector('img').getAttribute('src') === selectedVariant.imageUrl));
+            }
         }
 
         function updateQty(delta) {
             const input = byId('qtyInput');
             const value = Math.max(1, Number(input.value) + delta);
+            if (!selectedVariant && variants.length > 1 && delta > 0) {
+                showToast('Vui lòng chọn phân loại trước', 'info');
+                return;
+            }
             if (selectedVariant && value > selectedVariant.stockAvailable) {
                 if (selectedVariant.stockAvailable > 0) {
                     showToast(`Chỉ còn ${selectedVariant.stockAvailable} sản phẩm trong kho!`, 'error');
@@ -279,7 +294,7 @@
                 return;
             }
             if (!selectedVariant) {
-                showToast('Vui lòng chọn biến thể sản phẩm!', 'error');
+                showToast('Vui lòng chọn phân loại trước', 'error');
                 return;
             }
 

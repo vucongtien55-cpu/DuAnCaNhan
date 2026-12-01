@@ -137,3 +137,9 @@ body.admin {
 .admin .verify-grid dt { color: var(--text-muted); }
 .admin .verify-grid dd { font-weight: 700; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .admin .verify-grid { grid-template-columns: minmax(0, 1fr); } .admin .verify-grid img { max-width: 240px; margin: 0 auto; } }
+
+@media (max-width: 600px) {
+    .admin .variant-input-row { grid-template-columns: 44px 1fr 1fr; }
+    .admin .variant-input-row .variant-image { grid-row: span 3; align-self: start; }
+    .admin #addProductModal .bulk-grid { grid-template-columns: minmax(0, 1fr); }
+}

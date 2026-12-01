@@ -155,6 +155,7 @@ public class ProductServiceImpl implements ProductService {
             }
             variant.setSku(vReq.getSku());
             variant.setVariantName(vReq.getVariantName());
+            variant.setImageUrl(blankToNull(vReq.getImageUrl()));
             variant.setPrice(vReq.getPrice());
             variant.setCompareAtPrice(vReq.getCompareAtPrice());
             variant.setActive(true);
@@ -216,6 +217,7 @@ public class ProductServiceImpl implements ProductService {
                 .product(product)
                 .sku(vReq.getSku())
                 .variantName(vReq.getVariantName())
+                .imageUrl(blankToNull(vReq.getImageUrl()))
                 .price(vReq.getPrice())
                 .compareAtPrice(vReq.getCompareAtPrice())
                 .active(true)
@@ -308,6 +310,10 @@ public class ProductServiceImpl implements ProductService {
         return productRepository.findAll(filter, pageable).map(this::mapToResponse);
     }
 
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
     private ProductResponse mapToResponse(Product product) {
         List<ProductImage> images = productImageRepository.findByProductIdOrderByDisplayOrderAsc(product.getId());
         List<String> imageUrls = images.stream().map(ProductImage::getImageUrl).collect(Collectors.toList());
@@ -328,6 +334,7 @@ public class ProductServiceImpl implements ProductService {
                     .id(v.getId())
                     .sku(v.getSku())
                     .variantName(v.getVariantName())
+                    .imageUrl(v.getImageUrl())
                     .price(v.getPrice())
                     .compareAtPrice(v.getCompareAtPrice())
                     .active(v.isActive())

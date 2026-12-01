@@ -177,7 +177,7 @@ public class CartServiceImpl implements CartService {
                         .productName(item.getVariant().getProduct().getName())
                         .variantName(item.getVariant().getVariantName())
                         .sku(item.getVariant().getSku())
-                        .imageUrl(primaryImg)
+                        .imageUrl(item.getVariant().getImageUrl() != null ? item.getVariant().getImageUrl() : primaryImg)
                         .unitPrice(unitPrice)
                         .quantity(item.getQuantity())
                         .lineTotal(lineTotal)

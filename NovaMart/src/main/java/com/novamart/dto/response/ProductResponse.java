@@ -57,6 +57,7 @@ public class ProductResponse {
         private Long id;
         private String sku;
         private String variantName;
+        private String imageUrl;
         private BigDecimal price;
         private BigDecimal compareAtPrice;
         private boolean active;

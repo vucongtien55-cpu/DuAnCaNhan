@@ -396,3 +396,7 @@ body.guest {
     .guest .transfer { grid-template-columns: minmax(0, 1fr); }
     .guest .transfer img { grid-row: auto; max-width: 260px; margin: 0 auto; }
 }
+
+.guest .variant { display: inline-flex; align-items: center; gap: 8px; }
+.guest .variant img { width: 28px; height: 28px; object-fit: cover; border-radius: 6px; }
+.guest .variant.sold-out { opacity: 0.45; text-decoration: line-through; }

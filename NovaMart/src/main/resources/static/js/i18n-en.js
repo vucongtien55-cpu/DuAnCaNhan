@@ -7,6 +7,16 @@
  * Thêm chữ mới vào giao diện thì thêm một dòng vào đây.
  */
 const EN_PHRASES = {
+    'Tạo nhanh nhiều phân loại cùng lúc': 'Create several options at once',
+    'Nhóm 1 (mỗi dòng một lựa chọn)': 'Group 1 (one choice per line)',
+    'Nhóm 2 (không bắt buộc)': 'Group 2 (optional)',
+    'Tạo phân loại': 'Create options',
+    'Áp giá, tồn kho cho tất cả': 'Apply price and stock to all',
+    'Ảnh phân loại': 'Option image',
+    'Nhập ít nhất một lựa chọn ở nhóm 1': 'Enter at least one choice in group 1',
+    'Tạo tối đa 50 phân loại một lần': 'At most 50 options at a time',
+    'Nhập giá hoặc tồn kho muốn áp dụng': 'Enter a price or stock to apply',
+    'Vui lòng chọn phân loại trước': 'Please choose an option first',
     // ---- Xác minh tài khoản ngân hàng
     'Chưa xác minh': 'Not verified',
     'Chờ Admin duyệt': 'Awaiting admin review',
@@ -835,6 +845,7 @@ const EN_PHRASES = {
 
 // Câu có phần thay đổi. $1, $2 là phần giữ nguyên (hoặc được dịch tiếp nếu cũng có trong từ điển).
 const EN_PATTERNS = [
+    [/^Khách sẽ thấy giá: (.+)$/, 'Buyers will see: $1'],
     [/^Tài khoản nhận tiền không được chấp nhận: (.+)$/, 'The receiving account was not accepted: $1'],
     [/^Gian hàng đã nhận được tiền cho kiện (.+) \(xác nhận thủ công\)$/, 'The shop received payment for parcel $1 (confirmed manually)'],
     [/^Gian hàng đã nhận được tiền cho kiện (.+)$/, 'The shop received payment for parcel $1'],

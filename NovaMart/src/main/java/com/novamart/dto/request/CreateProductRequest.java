@@ -57,6 +57,11 @@ public class CreateProductRequest {
         @Size(max = 150, message = "Tên biến thể tối đa 150 ký tự")
         private String variantName;
 
+        // Ảnh riêng của phân loại (không bắt buộc)
+        @Size(max = 500, message = "Link ảnh tối đa 500 ký tự")
+        @Pattern(regexp = InputRules.OPTIONAL_IMAGE_URL, message = InputRules.IMAGE_URL_MESSAGE)
+        private String imageUrl;
+
         // Giá bán thực tế (bắt buộc > 0)
         @NotNull(message = "Giá bán không được để trống")
         @Min(value = 1, message = "Giá bán phải lớn hơn 0")

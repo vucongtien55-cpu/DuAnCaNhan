@@ -34,7 +34,7 @@
         }
         .variant-input-row {
             display: grid;
-            grid-template-columns: 1.2fr 1.1fr 1fr 1fr 0.8fr 32px;
+            grid-template-columns: 44px 1.9fr 0.9fr 1fr 1fr 0.7fr 32px;
             gap: 8px;
             align-items: center;
             margin-bottom: 10px;
@@ -47,6 +47,16 @@
         .image-item button { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border: 0; border-radius: 50%;
             background: rgba(22, 22, 26, 0.75); color: #fff; cursor: pointer; font-size: 12px; line-height: 1; }
         .image-item .main-tag { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255, 107, 0, 0.92); color: #fff; font-weight: 700; padding: 2px 0; }
+        .variant-image { position: relative; width: 44px; height: 44px; border: 1px dashed var(--border-color); border-radius: 8px; overflow: hidden;
+            display: grid; place-items: center; cursor: pointer; font-size: 18px; color: var(--text-muted); }
+        .variant-image img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #fff; }
+        .variant-image input { display: none; }
+        .bulk-box { border: 1px solid var(--border-color); border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+        .bulk-box summary { cursor: pointer; font-weight: 700; font-size: 13px; }
+        .bulk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 8px; }
+        .bulk-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .bulk-row .form-control { width: 130px; }
+        .price-range { font-size: 13px; color: var(--text-muted); margin-top: 8px; }
         .pager { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
     </style>
 </head>
@@ -81,13 +91,13 @@
 
     <!-- Modal Add Product -->
     <div id="addProductModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center; overflow-y: auto; padding: 40px 10px;">
-        <div style="background: white; padding: 36px; border-radius: var(--radius-lg); width: 100%; max-width: 760px; box-shadow: var(--shadow-lg);">
+        <div style="background: white; padding: 36px; border-radius: var(--radius-lg); width: 100%; max-width: 840px; box-shadow: var(--shadow-lg);">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
                 <h3 style="font-size: 20px; font-weight: 800;" id="productModalTitle">Đăng tác phẩm / Sản phẩm mới</h3>
                 <button onclick="closeAddProductModal()" style="background: none; border: none; font-size: 20px; cursor: pointer;">✕</button>
             </div>
 
-            <form id="createProductForm" onsubmit="handleCreateProduct(event)">
+            <form id="createProductForm" onsubmit="handleCreateProduct(event)" oninput="showPriceRange()">
                 <div class="form-group">
                     <label class="form-label">Tên sản phẩm *</label>
                     <input type="text" id="pName" class="form-control" placeholder="Ví dụ: Ấm trà Tử Sa Bát Tràng đắp nổi thủ công" required>
@@ -119,9 +129,30 @@
                         <button type="button" class="btn btn-outline btn-sm" onclick="addVariantRow()">+ Thêm biến thể</button>
                     </div>
 
+                    <details class="bulk-box">
+                        <summary>Tạo nhanh nhiều phân loại cùng lúc</summary>
+                        <div class="bulk-grid">
+                            <div>
+                                <label class="form-label" for="bulkFirst">Nhóm 1 (mỗi dòng một lựa chọn)</label>
+                                <textarea id="bulkFirst" class="form-control" rows="4" placeholder="8GB/SSD128GB&#10;16GB/SSD256GB"></textarea>
+                            </div>
+                            <div>
+                                <label class="form-label" for="bulkSecond">Nhóm 2 (không bắt buộc)</label>
+                                <textarea id="bulkSecond" class="form-control" rows="4" placeholder="LCD 22&#10;LCD 24"></textarea>
+                            </div>
+                        </div>
+                        <div class="bulk-row">
+                            <input type="number" id="bulkPrice" class="form-control" min="1" placeholder="Giá bán ₫">
+                            <input type="number" id="bulkStock" class="form-control" min="0" placeholder="Tồn kho">
+                            <button type="button" class="btn btn-primary btn-sm" onclick="generateVariants()">Tạo phân loại</button>
+                            <button type="button" class="btn btn-outline btn-sm" onclick="applyToAll()">Áp giá, tồn kho cho tất cả</button>
+                        </div>
+                    </details>
+
                     <div id="variantsBuilderContainer">
                         <!-- Variant rows -->
                     </div>
+                    <p class="price-range" id="priceRange"></p>
                 </div>
 
                 <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 30px;">
@@ -219,7 +250,7 @@
                                 </div>
                             </td>
                             <td>${escapeHtml(p.categoryName)}</td>
-                            <td><strong>${formatPrice(p.minPrice)}</strong></td>
+                            <td><strong>${priceText(p)}</strong></td>
                             <td>
                                 ${p.variants ? p.variants.map(v => `
                                     <div style="font-size: 12px;">
@@ -353,14 +384,20 @@
             const div = document.createElement('div');
             div.className = 'variant-input-row';
             div.id = rowId;
+            const image = (existing && existing.imageUrl) || '';
+            div.dataset.image = image;
             div.innerHTML = `
+                <label class="variant-image" title="Ảnh phân loại">
+                    <span>＋</span>
+                    <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" onchange="handleVariantImage(this)" aria-label="Ảnh phân loại">
+                </label>
                 <input type="text" class="form-control v-name" placeholder="Tên biến thể" value="${escapeHtml(name)}" required>
                 <input type="text" class="form-control v-sku" placeholder="Mã SKU" value="${escapeHtml(sku)}" required>
                 <input type="number" class="form-control v-price" placeholder="Giá bán ₫" value="${price}" required min="1">
                 <input type="number" class="form-control v-compare" placeholder="Giá gốc ₫" title="Giá gốc ₫ (tùy chọn): lớn hơn giá bán thì hiện giảm giá"
                        value="${existing && existing.compareAtPrice ? existing.compareAtPrice : ''}" min="1">
                 <input type="number" class="form-control v-stock" placeholder="Tồn kho" value="${stock}" required min="0">
-                <button type="button" onclick="document.getElementById('${rowId}').remove()" style="background: none; border: none; cursor: pointer; color: var(--danger);">✕</button>
+                <button type="button" onclick="document.getElementById('${rowId}').remove(); showPriceRange()" style="background: none; border: none; cursor: pointer; color: var(--danger);">✕</button>
             `;
             if (existing) {
                 div.dataset.variantId = existing.id;
@@ -370,6 +407,89 @@
                 stockInput.title = 'Đổi tồn kho ở trang Quản lý kho';
             }
             container.appendChild(div);
+            showVariantImage(div);
+            showPriceRange();
+        }
+
+        function showVariantImage(row) {
+            const label = row.querySelector('.variant-image');
+            label.querySelector('img')?.remove();
+            const src = safeImageUrl(row.dataset.image, '');
+            if (src) label.insertAdjacentHTML('beforeend', `<img src="${src}" alt="" onerror="this.remove()">`);
+        }
+
+        async function handleVariantImage(input) {
+            if (!input.files.length) return;
+            const row = input.closest('.variant-input-row');
+            const session = modalSession;
+            pendingUploads++;
+            updateSaveButton();
+            try {
+                const url = await uploadImage(input.files[0]);
+                if (session === modalSession) {
+                    row.dataset.image = url;
+                    showVariantImage(row);
+                }
+            } catch (e) {
+                showToast(`${input.files[0].name}: ${e.message}`, 'error');
+            }
+            input.value = '';
+            if (session === modalSession) {
+                pendingUploads--;
+                updateSaveButton();
+            }
+        }
+
+        const linesOf = id => [...new Set(document.getElementById(id).value.split('\n').map(v => v.trim()).filter(Boolean))];
+
+        // Ghép nhóm 1 với nhóm 2 thành từng phân loại; giá của từng dòng sửa lại được sau đó
+        function generateVariants() {
+            const first = linesOf('bulkFirst');
+            const second = linesOf('bulkSecond');
+            if (!first.length) {
+                showToast('Nhập ít nhất một lựa chọn ở nhóm 1', 'error');
+                return;
+            }
+            const names = second.length ? first.flatMap(a => second.map(b => `${a} / ${b}`)) : first;
+            if (names.length > 50) {
+                showToast('Tạo tối đa 50 phân loại một lần', 'error');
+                return;
+            }
+            // Bỏ dòng "Mặc định" chưa nhập gì
+            document.querySelectorAll('.variant-input-row').forEach(row => {
+                if (!row.dataset.variantId && row.querySelector('.v-name').value === 'Mặc định' && !row.querySelector('.v-price').value) {
+                    row.remove();
+                }
+            });
+            const existing = new Set([...document.querySelectorAll('.v-name')].map(i => i.value.trim()));
+            const stamp = Date.now().toString(36).toUpperCase();
+            const price = document.getElementById('bulkPrice').value;
+            const stock = document.getElementById('bulkStock').value;
+            names.filter(name => !existing.has(name))
+                .forEach(name => addVariantRow(name, `SKU-${stamp}-${variantRowCount + 1}`, price, stock));
+        }
+
+        function applyToAll() {
+            const price = document.getElementById('bulkPrice').value;
+            const stock = document.getElementById('bulkStock').value;
+            if (!price && !stock) {
+                showToast('Nhập giá hoặc tồn kho muốn áp dụng', 'error');
+                return;
+            }
+            document.querySelectorAll('.variant-input-row').forEach(row => {
+                if (price) row.querySelector('.v-price').value = price;
+                // Tồn kho của phân loại đã có chỉ đổi ở trang Quản lý kho
+                if (stock && !row.querySelector('.v-stock').disabled) row.querySelector('.v-stock').value = stock;
+            });
+            showPriceRange();
+        }
+
+        function showPriceRange() {
+            const prices = [...document.querySelectorAll('.v-price')].map(i => Number(i.value)).filter(v => v > 0);
+            const box = document.getElementById('priceRange');
+            box.textContent = prices.length
+                ? `Khách sẽ thấy giá: ${priceText({ minPrice: Math.min(...prices), maxPrice: Math.max(...prices) })}`
+                : '';
         }
 
         async function handleCreateProduct(e) {
@@ -393,6 +513,7 @@
                     id: r.dataset.variantId ? Number(r.dataset.variantId) : null,
                     compareAtPrice: compare ? Number(compare) : null,
                     variantName: r.querySelector('.v-name').value.trim(),
+                    imageUrl: r.dataset.image || null,
                     sku: r.querySelector('.v-sku').value.trim(),
                     price: parseFloat(r.querySelector('.v-price').value),
                     initialStock: parseInt(r.querySelector('.v-stock').value) || 0
