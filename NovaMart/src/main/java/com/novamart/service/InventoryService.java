@@ -12,7 +12,7 @@ public interface InventoryService {
     Inventory getInventoryByVariantId(Long variantId);
 
     // Lấy thông tin tồn kho DTO của một biến thể sản phẩm
-    InventoryResponse getInventoryResponseByVariantId(Long variantId);
+    InventoryResponse getInventoryResponseByVariantId(String sellerEmail, Long variantId);
 
     // Seller thực hiện nhập thêm hàng hoặc điều chỉnh kho hàng (có kiểm tra quyền sở hữu)
     InventoryResponse adjustStock(String sellerEmail, Long variantId, int changeQuantity, String note);
@@ -22,6 +22,9 @@ public interface InventoryService {
 
     // Giải phóng tồn kho bị giữ chỗ khi đơn hàng bị hủy
     void releaseStock(Long variantId, int quantity, Long orderId);
+
+    // Xuất kho phần đang giữ chỗ khi đơn đã giao thành công
+    void commitStock(Long variantId, int quantity, Long orderId);
 
     // Xem lịch sử biến động kho hàng của biến thể sản phẩm (có kiểm tra quyền sở hữu)
     List<InventoryTransactionResponse> getStockHistory(String sellerEmail, Long variantId);

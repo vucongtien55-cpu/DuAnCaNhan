@@ -29,12 +29,19 @@ public class OrderController {
         return ResponseEntity.ok(ApiResponse.success("Đặt hàng thành công!", order));
     }
 
+    // Customer: Báo giá trước khi đặt, kèm kiểm tra mã giảm giá
+    @GetMapping("/orders/quote")
+    public ResponseEntity<ApiResponse<java.util.Map<String, java.math.BigDecimal>>> quote(
+            Authentication authentication, @RequestParam(required = false) String couponCode) {
+        return ResponseEntity.ok(ApiResponse.success(orderService.quote(authentication.getName(), couponCode)));
+    }
+
     // Customer: Xem lịch sử đơn hàng cá nhân
     @GetMapping("/orders")
     public ResponseEntity<ApiResponse<Page<OrderResponse>>> getMyOrders(Authentication authentication,
                                                                         @RequestParam(defaultValue = "0") int page,
                                                                         @RequestParam(defaultValue = "20") int size) {
-        Pageable pageable = PageRequest.of(page, Math.min(size, 100));
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100));
         return ResponseEntity.ok(ApiResponse.success(orderService.getMyOrders(authentication.getName(), pageable)));
     }
 
@@ -51,13 +58,22 @@ public class OrderController {
     public ResponseEntity<ApiResponse<Page<OrderResponse.ShopOrderResponse>>> getMyShopOrders(Authentication authentication,
                                                                                               @RequestParam(defaultValue = "0") int page,
                                                                                               @RequestParam(defaultValue = "20") int size) {
-        Pageable pageable = PageRequest.of(page, Math.min(size, 100));
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100));
         return ResponseEntity.ok(ApiResponse.success(orderService.getMyShopOrders(authentication.getName(), pageable)));
+    }
+
+    // Seller: xác nhận tiền chuyển khoản đã vào tài khoản
+    @PatchMapping("/seller/shop-orders/{id}/payment-received")
+    @PreAuthorize("hasAuthority('ROLE_SELLER')")
+    public ResponseEntity<ApiResponse<OrderResponse.ShopOrderResponse>> confirmPaymentReceived(Authentication authentication,
+                                                                                               @PathVariable Long id) {
+        OrderResponse.ShopOrderResponse shopOrder = orderService.confirmPaymentReceived(authentication.getName(), id);
+        return ResponseEntity.ok(ApiResponse.success("Đã xác nhận nhận tiền", shopOrder));
     }
 
     // Seller: Cập nhật trạng thái xử lý đơn hàng con (CONFIRMED, PROCESSING, SHIPPING, DELIVERED)
     @PatchMapping("/seller/shop-orders/{id}/status")
-    @PreAuthorize("hasAuthority('ROLE_SELLER')")
+    @PreAuthorize("hasAnyAuthority('ROLE_SELLER', 'ROLE_ADMIN')")
     public ResponseEntity<ApiResponse<OrderResponse.ShopOrderResponse>> updateShopOrderStatus(Authentication authentication,
                                                                                               @PathVariable Long id,
                                                                                               @RequestParam String status) {

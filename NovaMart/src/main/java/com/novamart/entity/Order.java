@@ -50,6 +50,9 @@ public class Order {
     @Column(name = "ghi_chu", length = 500)
     private String note;
 
+    @Column(name = "ma_giam_gia", length = 40)
+    private String couponCode;
+
     @Column(name = "ngay_tao", updatable = false)
     private LocalDateTime createdAt;
 

@@ -5,118 +5,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Chi tiết sản phẩm - NovaMart</title>
     <link rel="stylesheet" href="/css/style.css">
-    <style>
-        .product-detail-layout {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 50px;
-            margin-top: 40px;
-            background: var(--bg-white);
-            padding: 40px;
-            border-radius: var(--radius-lg);
-            border: 1px solid var(--border-color);
-        }
-        .gallery-main-img {
-            width: 100%;
-            height: 480px;
-            object-fit: cover;
-            border-radius: var(--radius-md);
-            border: 1px solid var(--border-light);
-        }
-        .gallery-thumbs {
-            display: flex;
-            gap: 12px;
-            margin-top: 14px;
-            overflow-x: auto;
-        }
-        .gallery-thumb {
-            width: 70px;
-            height: 70px;
-            border-radius: var(--radius-sm);
-            object-fit: cover;
-            cursor: pointer;
-            border: 2px solid transparent;
-            opacity: 0.7;
-            transition: var(--transition);
-        }
-        .gallery-thumb.active, .gallery-thumb:hover {
-            border-color: #191716;
-            opacity: 1;
-        }
-        .variant-pill {
-            display: inline-block;
-            padding: 8px 18px;
-            border: 1px solid var(--border-color);
-            border-radius: var(--radius-pill);
-            margin-right: 10px;
-            margin-bottom: 10px;
-            cursor: pointer;
-            font-size: 13px;
-            font-weight: 600;
-            transition: var(--transition);
-        }
-        .variant-pill:hover, .variant-pill.active {
-            border-color: #191716;
-            background: #191716;
-            color: #ffffff;
-        }
-        .quantity-control {
-            display: inline-flex;
-            align-items: center;
-            border: 1px solid var(--border-color);
-            border-radius: var(--radius-pill);
-            overflow: hidden;
-        }
-        .quantity-btn {
-            background: transparent;
-            border: none;
-            width: 38px;
-            height: 38px;
-            cursor: pointer;
-            font-size: 16px;
-            font-weight: 700;
-        }
-        .quantity-input {
-            width: 48px;
-            text-align: center;
-            border: none;
-            font-size: 14px;
-            font-weight: 700;
-            outline: none;
-        }
-        .shop-info-card {
-            background: var(--bg-light);
-            border: 1px solid var(--border-color);
-            border-radius: var(--radius-md);
-            padding: 20px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-top: 30px;
-        }
-        @media (max-width: 850px) {
-            .product-detail-layout { grid-template-columns: 1fr; padding: 20px; }
-            .gallery-main-img { height: 320px; }
-        }
-    </style>
+    <link rel="stylesheet" href="/css/guest.css">
 </head>
-<body>
+<body class="guest">
     <header class="site-header" id="siteHeader"></header>
 
-    <div class="container section-block" id="productDetailContainer">
-        <div style="text-align: center; padding: 60px;">Đang tải chi tiết sản phẩm...</div>
-    </div>
+    <main class="container page" id="productDetailContainer">
+        <div class="state-box">Đang tải chi tiết sản phẩm...</div>
+    </main>
 
     <footer class="site-footer" id="siteFooter"></footer>
 
+    <script src="/js/i18n-en.js"></script>
     <script src="/js/translations.js"></script>
     <script src="/js/api.js"></script>
     <script src="/js/navbar.js"></script>
+    <script src="/js/guest.js"></script>
     <script>
-        const urlParams = new URLSearchParams(window.location.search);
-        const productId = urlParams.get('id');
+        const productId = new URLSearchParams(window.location.search).get('id');
+        const byId = id => document.getElementById(id);
         let currentProduct = null;
         let selectedVariant = null;
+        let variants = [];
 
         async function loadProductDetail() {
             if (!productId) {
@@ -125,162 +35,276 @@
             }
 
             try {
-                const res = await apiRequest(`/products/${productId}`);
-                if (res && res.data) {
-                    currentProduct = res.data;
-                    renderDetail();
-                }
+                currentProduct = (await apiRequest(`/products/${encodeURIComponent(productId)}`)).data;
             } catch (e) {
-                document.getElementById('productDetailContainer').innerHTML = `
-                    <div style="text-align: center; padding: 60px;">
-                        <h3>Không tìm thấy sản phẩm!</h3>
-                        <a href="/products.html" class="btn btn-primary" style="margin-top: 14px;">Quay lại danh sách</a>
+                byId('productDetailContainer').innerHTML = `
+                    <div class="state-box">
+                        <h2>Không tìm thấy sản phẩm!</h2>
+                        <div class="state-actions"><a href="/products.html" class="btn btn-primary">Quay lại danh sách</a></div>
                     </div>
                 `;
+                return;
             }
+            variants = (currentProduct.variants || []).filter(v => v.active);
+            const previousId = selectedVariant && selectedVariant.id;
+            // Nhiều phân loại thì để khách tự chọn, trước đó hiện khoảng giá
+            selectedVariant = variants.find(v => v.id === previousId) || (variants.length === 1 ? variants[0] : null);
+            renderDetail();
         }
 
         function renderDetail() {
-            const container = document.getElementById('productDetailContainer');
-            const images = currentProduct.imageUrls && currentProduct.imageUrls.length > 0 
-                ? currentProduct.imageUrls 
-                : ['https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=800&q=80'];
+            const p = currentProduct;
+            // Ảnh chung của sản phẩm cộng ảnh riêng của các phân loại
+            const images = [...new Set([...(p.imageUrls || []), ...variants.map(v => v.imageUrl)]
+                .map(url => safeImageUrl(url, '')).filter(Boolean))];
+            document.title = `${p.name} - NovaMart`;
 
-            if (!selectedVariant && currentProduct.variants && currentProduct.variants.length > 0) {
-                selectedVariant = currentProduct.variants[0];
-            }
+            byId('productDetailContainer').innerHTML = `
+                <nav class="breadcrumb">
+                    <a href="/index.html">Trang chủ</a><span>/</span>
+                    <a href="/products.html">Sản phẩm</a><span>/</span>
+                    <a href="/products.html?categoryId=${Number(p.categoryId)}" data-no-i18n>${escapeHtml(p.categoryName || '')}</a>
+                </nav>
 
-            container.innerHTML = `
-                <div class="product-detail-layout">
-                    <!-- Gallery -->
+                <div class="detail">
                     <div>
-                        <img src="${images[0]}" alt="${currentProduct.name}" class="gallery-main-img" id="mainImage">
-                        <div class="gallery-thumbs">
-                            ${images.map((img, idx) => `
-                                <img src="${img}" class="gallery-thumb ${idx === 0 ? 'active' : ''}" 
-                                     onclick="changeMainImage('${img}', this)">
+                        <div class="gallery-main">
+                            ${ICON_IMAGE}
+                            ${images.length ? `<img src="${images[0]}" alt="" id="mainImage" onerror="this.hidden = true" onload="this.hidden = false">` : ''}
+                        </div>
+                        ${images.length > 1 ? `<div class="thumbs">${images.map((src, i) => `
+                            <button type="button" class="thumb ${i === 0 ? 'active' : ''}" onclick="changeMainImage(this)">
+                                <img src="${src}" alt="Ảnh ${i + 1}">
+                            </button>`).join('')}</div>` : ''}
+                    </div>
+
+                    <div>
+                        <h1 class="page-title" data-no-i18n>${escapeHtml(p.name)}</h1>
+                        <div class="detail-meta">
+                            <a href="#reviews">${p.reviewCount
+                                ? `<span class="stars">★</span> ${Number(p.averageRating).toFixed(1)} (${Number(p.reviewCount)} đánh giá)`
+                                : 'Chưa có đánh giá'}</a>
+                        </div>
+
+                        <div class="price-box">
+                            <span class="price-now" id="displayPrice"></span>
+                            <span class="p-old" id="oldPrice"></span>
+                            <span class="off-badge" id="offBadge"></span>
+                        </div>
+
+                        <div class="field-label">Chọn phân loại</div>
+                        <div class="variants">
+                            ${variants.map(v => `
+                                <button type="button" class="variant ${v.stockAvailable <= 0 ? 'sold-out' : ''}" data-id="${Number(v.id)}" data-no-i18n
+                                        onclick="selectVariant(${Number(v.id)})">${safeImageUrl(v.imageUrl, '')
+                                            ? `<img src="${safeImageUrl(v.imageUrl, '')}" alt="">` : ''}${escapeHtml(v.variantName)}</button>
                             `).join('')}
                         </div>
-                    </div>
 
-                    <!-- Info -->
-                    <div>
-                        <div class="badge badge-dark" style="margin-bottom: 12px;">${currentProduct.categoryName || 'Thủ công'}</div>
-                        <h1 style="font-size: 28px; font-weight: 800; line-height: 1.3; margin-bottom: 14px;">${currentProduct.name}</h1>
-                        
-                        <div style="display: flex; align-items: baseline; gap: 14px; margin-bottom: 24px;">
-                            <span style="font-size: 30px; font-weight: 800; color: #191716;" id="displayPrice">
-                                ${formatPrice(selectedVariant ? selectedVariant.price : currentProduct.minPrice)}
-                            </span>
-                            <span style="font-size: 14px; color: var(--text-muted);" id="stockBadge">
-                                ${selectedVariant ? `Tồn kho: ${selectedVariant.stockAvailable} sản phẩm` : ''}
-                            </span>
-                        </div>
-
-                        <!-- Variants Selection -->
-                        <div style="margin-bottom: 24px;">
-                            <label class="form-label" data-i18n="select_variant">Chọn biến thể:</label>
-                            <div id="variantsContainer">
-                                ${currentProduct.variants.map((v, i) => `
-                                    <div class="variant-pill ${v.id === selectedVariant.id ? 'active' : ''}" 
-                                         onclick="selectVariant(${v.id})">
-                                        ${v.variantName} - ${formatPrice(v.price)}
-                                    </div>
-                                `).join('')}
+                        <div class="field-label">Số lượng</div>
+                        <div class="qty-row">
+                            <div class="qty">
+                                <button type="button" onclick="updateQty(-1)" aria-label="Giảm số lượng">−</button>
+                                <input type="text" id="qtyInput" value="1" readonly aria-label="Số lượng">
+                                <button type="button" onclick="updateQty(1)" aria-label="Tăng số lượng">+</button>
                             </div>
+                            <span class="stock" id="stockBadge"></span>
                         </div>
 
-                        <!-- Quantity -->
-                        <div style="margin-bottom: 30px;">
-                            <label class="form-label" data-i18n="quantity">Số lượng:</label>
-                            <div class="quantity-control">
-                                <button class="quantity-btn" onclick="updateQty(-1)">-</button>
-                                <input type="number" id="qtyInput" value="1" min="1" max="99" class="quantity-input" readonly>
-                                <button class="quantity-btn" onclick="updateQty(1)">+</button>
-                            </div>
+                        <div class="buy-row">
+                            <button type="button" class="btn btn-primary btn-lg" id="addBtn" onclick="addToCart(false)">Thêm vào giỏ hàng</button>
+                            <button type="button" class="btn btn-accent btn-lg" id="buyBtn" onclick="addToCart(true)">Mua ngay</button>
                         </div>
+                        <button type="button" class="btn btn-outline btn-sm wish-btn" onclick="addToWishlist()">♡ Thêm vào yêu thích</button>
 
-                        <!-- Actions -->
-                        <div style="display: flex; gap: 16px;">
-                            <button class="btn btn-primary btn-lg" style="flex: 1;" onclick="addToCart(false)" data-i18n="add_to_cart">
-                                🛒 Thêm vào giỏ
-                            </button>
-                            <button class="btn btn-accent btn-lg" style="flex: 1;" onclick="addToCart(true)" data-i18n="buy_now">
-                                Mua ngay
-                            </button>
-                        </div>
-
-                        <!-- Shop Card -->
-                        <div class="shop-info-card">
+                        <div class="shop-strip">
+                            <div class="shop-mark" data-no-i18n>${escapeHtml(p.shopName.charAt(0).toUpperCase())}</div>
                             <div>
-                                <span style="font-size: 11px; text-transform: uppercase; font-weight: 700; color: var(--text-muted);">XƯỞNG CHẾ TÁC</span>
-                                <h4 style="font-size: 16px; font-weight: 700;">${currentProduct.shopName}</h4>
+                                <div class="cart-sub">Gian hàng</div>
+                                <div class="shop-name" data-no-i18n>${escapeHtml(p.shopName)}</div>
                             </div>
-                            <a href="/products.html?shopId=${currentProduct.shopId}" class="btn btn-outline btn-sm">Xem gian hàng</a>
+                            <a href="/shop.html?id=${Number(p.shopId)}" class="btn btn-outline btn-sm">Xem gian hàng</a>
                         </div>
                     </div>
                 </div>
 
-                <!-- Description -->
-                <div style="background: var(--bg-white); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 36px; margin-top: 30px;">
-                    <h3 style="font-size: 20px; font-weight: 800; margin-bottom: 16px;" data-i18n="description">Mô tả sản phẩm</h3>
-                    <div style="line-height: 1.8; color: var(--text-muted); font-size: 15px;">
-                        ${currentProduct.description ? currentProduct.description.replace(/\n/g, '<br>') : 'Sản phẩm được chế tác tỉ mỉ từ nghệ nhân tay nghề cao, tuyển chọn nguyên liệu thượng hạng.'}
-                    </div>
-                </div>
+                <section class="panel detail-section">
+                    <h2>Mô tả sản phẩm</h2>
+                    ${p.description
+                        ? `<div class="description" data-no-i18n>${escapeHtml(p.description)}</div>`
+                        : '<div class="description">Gian hàng chưa viết mô tả cho sản phẩm này.</div>'}
+                </section>
+
+                <section class="panel detail-section">
+                    <h2>Thông số sản phẩm</h2>
+                    <table class="spec-table">
+                        <tr><th>Danh mục</th><td data-no-i18n>${escapeHtml(p.categoryName || '')}</td></tr>
+                        <tr><th>Gian hàng</th><td data-no-i18n>${escapeHtml(p.shopName)}</td></tr>
+                        <tr><th>Phân loại</th><td data-no-i18n>${escapeHtml(variants.map(v => v.variantName).join(', '))}</td></tr>
+                        <tr><th>Mã SKU đang chọn</th><td data-no-i18n id="specSku"></td></tr>
+                    </table>
+                </section>
+
+                <section class="panel detail-section" id="reviews">
+                    <h2>Đánh giá từ khách hàng</h2>
+                    <div id="reviewList"></div>
+                    ${isLoggedIn() ? `
+                        <form class="review-form" onsubmit="submitReview(event)">
+                            <label class="form-label" for="reviewRating">Đánh giá của bạn (chỉ sản phẩm đã nhận)</label>
+                            <select id="reviewRating" class="form-control">
+                                <option value="5">★★★★★</option>
+                                <option value="4">★★★★</option>
+                                <option value="3">★★★</option>
+                                <option value="2">★★</option>
+                                <option value="1">★</option>
+                            </select>
+                            <textarea id="reviewComment" class="form-control" rows="3" maxlength="1000"
+                                      placeholder="Chia sẻ cảm nhận về sản phẩm"></textarea>
+                            <button type="submit" class="btn btn-primary btn-sm">Gửi đánh giá</button>
+                        </form>` : `
+                        <p class="review-form"><a href="/login.html" class="btn btn-outline btn-sm">Đăng nhập để đánh giá</a></p>`}
+                </section>
             `;
-            applyTranslations();
+            showVariant();
+            loadReviews();
         }
 
-        function changeMainImage(src, el) {
-            document.getElementById('mainImage').src = src;
-            document.querySelectorAll('.gallery-thumb').forEach(t => t.classList.remove('active'));
-            el.classList.add('active');
+        async function loadReviews() {
+            const list = byId('reviewList');
+            try {
+                const { reviews } = (await apiRequest(`/products/${encodeURIComponent(productId)}/reviews`)).data;
+                list.innerHTML = reviews.length ? reviews.map(r => `
+                    <div class="review">
+                        <strong data-no-i18n>${escapeHtml(r.author)}</strong>
+                        <span class="stars">${'★'.repeat(r.rating)}</span>
+                        <div class="review-date">${formatDate(r.createdAt)}</div>
+                        <div data-no-i18n>${escapeHtml(r.comment)}</div>
+                        ${hasRole('ROLE_ADMIN') ? `<button type="button" class="btn btn-outline btn-sm" onclick="deleteReview(${Number(r.id)})">Xóa</button>` : ''}
+                    </div>
+                `).join('') : '<p class="cart-sub">Chưa có đánh giá</p>';
+            } catch (e) {
+                list.innerHTML = '<p class="cart-sub">Không tải được đánh giá.</p>';
+            }
         }
 
-        function selectVariant(variantId) {
-            selectedVariant = currentProduct.variants.find(v => v.id === variantId);
-            document.getElementById('displayPrice').innerText = formatPrice(selectedVariant.price);
-            document.getElementById('stockBadge').innerText = `Tồn kho: ${selectedVariant.stockAvailable} sản phẩm`;
-            document.querySelectorAll('.variant-pill').forEach((el, idx) => {
-                el.classList.toggle('active', currentProduct.variants[idx].id === variantId);
+        async function submitReview(e) {
+            e.preventDefault();
+            if (!isLoggedIn()) {
+                window.location.href = '/login.html';
+                return;
+            }
+            try {
+                await apiRequest(`/reviews/products/${encodeURIComponent(productId)}`, 'POST', {
+                    rating: Number(byId('reviewRating').value),
+                    comment: byId('reviewComment').value.trim()
+                }, true);
+                showToast('Đã lưu đánh giá', 'success');
+                loadProductDetail();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        async function deleteReview(id) {
+            if (!await askConfirm('Xóa đánh giá này?')) return;
+            try {
+                await apiRequest(`/admin/reviews/${id}`, 'DELETE', null, true);
+                loadProductDetail();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        async function addToWishlist() {
+            if (!isLoggedIn()) {
+                window.location.href = '/login.html';
+                return;
+            }
+            try {
+                await apiRequest(`/wishlist/${encodeURIComponent(productId)}`, 'PUT', null, true);
+                showToast('Đã thêm vào yêu thích', 'success');
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        function changeMainImage(button) {
+            byId('mainImage').src = button.querySelector('img').src;
+            document.querySelectorAll('.thumb').forEach(t => t.classList.toggle('active', t === button));
+        }
+
+        // Cập nhật giá, tồn kho, nút mua theo phân loại đang chọn; chưa chọn thì hiện khoảng giá
+        function showVariant() {
+            const v = selectedVariant;
+            const stock = v ? v.stockAvailable : variants.reduce((sum, item) => sum + Math.max(0, item.stockAvailable), 0);
+            const off = v && v.compareAtPrice > v.price ? Math.round((1 - v.price / v.compareAtPrice) * 100) : 0;
+
+            byId('displayPrice').textContent = v ? formatPrice(v.price) : priceText(currentProduct);
+            byId('oldPrice').textContent = off ? formatPrice(v.compareAtPrice) : '';
+            byId('offBadge').textContent = off ? `-${off}%` : '';
+            byId('offBadge').hidden = !off;
+
+            const badge = byId('stockBadge');
+            badge.textContent = stock <= 0 ? 'Hết hàng' : v && stock <= 5 ? `Chỉ còn ${stock} sản phẩm` : `Còn hàng: ${stock} sản phẩm`;
+            badge.className = `stock${stock <= 0 ? ' out' : v && stock <= 5 ? ' low' : ''}`;
+
+            byId('qtyInput').value = 1;
+            byId('addBtn').disabled = byId('buyBtn').disabled = stock <= 0;
+            byId('specSku').textContent = v ? v.sku : '—';
+            document.querySelectorAll('.variant').forEach(el => {
+                const active = !!v && Number(el.dataset.id) === v.id;
+                el.classList.toggle('active', active);
+                el.setAttribute('aria-pressed', String(active));
             });
         }
 
-        function updateQty(delta) {
-            const input = document.getElementById('qtyInput');
-            let val = parseInt(input.value) + delta;
-            if (val < 1) val = 1;
-            if (selectedVariant && val > selectedVariant.stockAvailable) {
-                showToast(`Chỉ còn ${selectedVariant.stockAvailable} sản phẩm trong kho!`, 'error');
-                return;
+        // Bấm lại phân loại đang chọn để bỏ chọn
+        function selectVariant(variantId) {
+            selectedVariant = selectedVariant && selectedVariant.id === variantId ? null : variants.find(v => v.id === variantId);
+            showVariant();
+            const src = selectedVariant && safeImageUrl(selectedVariant.imageUrl, '');
+            const main = byId('mainImage');
+            if (src && main) {
+                main.src = selectedVariant.imageUrl;
+                document.querySelectorAll('.thumb').forEach(t =>
+                    t.classList.toggle('active', t.querySelector('img').getAttribute('src') === selectedVariant.imageUrl));
             }
-            input.value = val;
         }
 
-        async function addToCart(buyNow = false) {
+        function updateQty(delta) {
+            const input = byId('qtyInput');
+            const value = Math.max(1, Number(input.value) + delta);
+            if (!selectedVariant && variants.length > 1 && delta > 0) {
+                showToast('Vui lòng chọn phân loại trước', 'info');
+                return;
+            }
+            if (selectedVariant && value > selectedVariant.stockAvailable) {
+                if (selectedVariant.stockAvailable > 0) {
+                    showToast(`Chỉ còn ${selectedVariant.stockAvailable} sản phẩm trong kho!`, 'error');
+                }
+                return;
+            }
+            input.value = value;
+        }
+
+        async function addToCart(buyNow) {
             if (!isLoggedIn()) {
                 showToast('Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng!', 'info');
                 setTimeout(() => window.location.href = '/login.html', 1200);
                 return;
             }
-
             if (!selectedVariant) {
-                showToast('Vui lòng chọn biến thể sản phẩm!', 'error');
+                showToast('Vui lòng chọn phân loại trước', 'error');
                 return;
             }
-
-            const quantity = parseInt(document.getElementById('qtyInput').value);
 
             try {
                 await apiRequest('/cart/items', 'POST', {
                     variantId: selectedVariant.id,
-                    quantity: quantity
+                    quantity: Number(byId('qtyInput').value)
                 }, true);
-
                 showToast('Đã thêm sản phẩm vào giỏ hàng thành công!', 'success');
                 updateCartCount();
-
                 if (buyNow) {
                     setTimeout(() => window.location.href = '/cart.html', 500);
                 }
@@ -293,4 +317,3 @@
     </script>
 </body>
 </html>
-

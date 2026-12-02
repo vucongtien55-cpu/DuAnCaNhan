@@ -39,8 +39,11 @@ public class AddressServiceImpl implements AddressService {
     public AddressResponse createAddress(String userEmail, CreateAddressRequest request) {
         User user = getUserByEmail(userEmail);
 
-        // Nếu người dùng chọn đặt địa chỉ mới làm mặc định, hủy trạng thái mặc định của các địa chỉ cũ
-        if (request.isDefault()) {
+        // Địa chỉ đầu tiên luôn là mặc định
+        boolean makeDefault = request.isDefault() || addressRepository.findByUserId(user.getId()).isEmpty();
+
+        // Nếu địa chỉ mới là mặc định, hủy trạng thái mặc định của các địa chỉ cũ
+        if (makeDefault) {
             clearDefaultAddress(user.getId());
         }
 
@@ -52,7 +55,7 @@ public class AddressServiceImpl implements AddressService {
                 .district(request.getDistrict())
                 .ward(request.getWard())
                 .detail(request.getDetail())
-                .isDefault(request.isDefault())
+                .isDefault(makeDefault)
                 .build();
 
         return mapToResponse(addressRepository.save(address));
@@ -85,6 +88,17 @@ public class AddressServiceImpl implements AddressService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy địa chỉ hoặc bạn không có quyền xóa"));
 
         addressRepository.delete(address);
+
+        // Xóa địa chỉ mặc định thì chuyển mặc định sang địa chỉ mới nhất còn lại
+        if (address.isDefault()) {
+            addressRepository.findByUserId(user.getId()).stream()
+                    .filter(other -> !other.getId().equals(address.getId()))
+                    .max(java.util.Comparator.comparing(Address::getId))
+                    .ifPresent(next -> {
+                        next.setDefault(true);
+                        addressRepository.save(next);
+                    });
+        }
     }
 
     @Override

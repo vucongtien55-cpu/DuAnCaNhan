@@ -31,6 +31,10 @@ public class ProductVariant {
     @Column(name = "gia_niem_yet", precision = 19, scale = 2)
     private BigDecimal compareAtPrice;
 
+    // Ảnh riêng của phân loại; để trống thì dùng ảnh chung của sản phẩm
+    @Column(name = "duong_dan_anh", length = 500)
+    private String imageUrl;
+
     @Column(name = "dang_ban", nullable = false)
     private boolean active = true;
 }

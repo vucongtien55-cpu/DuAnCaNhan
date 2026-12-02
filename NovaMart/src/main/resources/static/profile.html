@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hồ sơ & Sổ địa chỉ - NovaMart</title>
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/guest.css">
     <style>
         .profile-grid {
             display: grid;
@@ -32,6 +33,17 @@
             justify-content: center;
             margin: 0 auto 16px;
         }
+        .account-box {
+            background: var(--bg-white);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+        .account-box h3 { font-size: 18px; font-weight: 800; margin-bottom: 16px; }
+        @media (max-width: 760px) {
+            .profile-grid { grid-template-columns: 1fr; gap: 20px; }
+        }
         .address-box {
             border: 1px solid var(--border-color);
             border-radius: var(--radius-md);
@@ -44,11 +56,12 @@
         }
     </style>
 </head>
-<body>
+<body class="guest">
     <header class="site-header" id="siteHeader"></header>
 
-    <div class="container section-block">
-        <h1 style="font-size: 26px; font-weight: 800; margin-bottom: 24px;">Tài khoản của bạn</h1>
+    <div class="container page">
+        <nav class="breadcrumb"><a href="/index.html">Trang chủ</a><span>/</span><span>Hồ sơ cá nhân</span></nav>
+        <h1 class="page-title">Tài khoản của bạn</h1>
 
         <div class="profile-grid">
             <!-- Sidebar Profile -->
@@ -58,13 +71,51 @@
                     <h3 style="font-size: 18px; font-weight: 800;" id="nameDisplay">Họ và tên</h3>
                     <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 20px;" id="emailDisplay">email@example.com</p>
                     <div id="rolesBadges" style="margin-bottom: 20px;"></div>
+                    <button class="btn btn-primary btn-sm" style="width: 100%; margin-bottom: 8px;" onclick="toggleBox('profileBox')">Sửa hồ sơ</button>
+                    <button class="btn btn-outline btn-sm" style="width: 100%; margin-bottom: 8px;" onclick="toggleBox('passwordBox')">Đổi mật khẩu</button>
                     <button class="btn btn-outline btn-sm" style="width: 100%; color: var(--danger);" onclick="logout()">Đăng xuất</button>
                 </div>
             </div>
 
             <!-- Address Manager -->
             <div>
-                <div style="background: var(--bg-white); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 30px;">
+                <form id="profileBox" class="account-box" onsubmit="handleSaveProfile(event)" hidden>
+                    <h3>Sửa hồ sơ</h3>
+                    <div class="form-group">
+                        <label class="form-label" for="profileName">Họ và tên *</label>
+                        <input type="text" id="profileName" class="form-control" maxlength="150" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="profilePhone">Số điện thoại liên hệ</label>
+                        <input type="tel" id="profilePhone" class="form-control" placeholder="0912345678">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="profilePassword">Mật khẩu hiện tại (chỉ cần khi đổi số điện thoại)</label>
+                        <input type="password" id="profilePassword" class="form-control" autocomplete="current-password">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm">Lưu hồ sơ</button>
+                </form>
+
+                <form id="passwordBox" class="account-box" onsubmit="handleChangePassword(event)" hidden>
+                    <h3>Đổi mật khẩu</h3>
+                    <div class="form-group">
+                        <label class="form-label" for="currentPassword">Mật khẩu hiện tại *</label>
+                        <input type="password" id="currentPassword" class="form-control" autocomplete="current-password" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="newPassword">Mật khẩu mới</label>
+                        <input type="password" id="newPassword" class="form-control" autocomplete="new-password"
+                               placeholder="Ít nhất 8 ký tự, có chữ và số" minlength="8" maxlength="72" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="confirmPassword">Nhập lại mật khẩu mới</label>
+                        <input type="password" id="confirmPassword" class="form-control" autocomplete="new-password"
+                               minlength="8" maxlength="72" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm">Đổi mật khẩu</button>
+                </form>
+
+                <div class="panel">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
                         <h3 style="font-size: 18px; font-weight: 800;">Sổ địa chỉ nhận hàng</h3>
                         <button class="btn btn-primary btn-sm" onclick="openAddressModal()">+ Thêm địa chỉ mới</button>
@@ -79,7 +130,7 @@
     </div>
 
     <!-- Modal Address -->
-    <div id="addressModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center;">
+    <div id="addressModal" class="overlay" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center;">
         <div style="background: white; padding: 30px; border-radius: var(--radius-lg); width: 100%; max-width: 500px; box-shadow: var(--shadow-lg);">
             <h3 style="font-size: 18px; font-weight: 800; margin-bottom: 20px;" id="modalTitle">Thêm địa chỉ mới</h3>
             <form id="addressForm" onsubmit="handleSaveAddress(event)">
@@ -124,11 +175,13 @@
 
     <footer class="site-footer" id="siteFooter"></footer>
 
+    <script src="/js/i18n-en.js"></script>
     <script src="/js/translations.js"></script>
     <script src="/js/api.js"></script>
     <script src="/js/navbar.js"></script>
     <script>
         let editingAddressId = null;
+        let addresses = [];
 
         async function initProfile() {
             if (!isLoggedIn()) {
@@ -140,11 +193,13 @@
                 const userRes = await apiRequest('/users/me', 'GET', null, true);
                 if (userRes && userRes.data) {
                     const u = userRes.data;
+                    document.getElementById('profileName').value = u.fullName || '';
+                    document.getElementById('profilePhone').value = u.phone || '';
                     document.getElementById('avatarDisplay').innerText = (u.fullName || u.email).charAt(0).toUpperCase();
                     document.getElementById('nameDisplay').innerText = u.fullName || 'Chưa đặt tên';
                     document.getElementById('emailDisplay').innerText = u.email;
                     document.getElementById('rolesBadges').innerHTML = u.roles.map(r => `
-                        <span class="badge badge-dark" style="margin-right: 4px;">${r.replace('ROLE_', '')}</span>
+                        <span class="badge badge-warning" style="margin-right: 4px;">${escapeHtml(statusLabel('role', r))}</span>
                     `).join('');
                 }
             } catch (e) {
@@ -158,23 +213,25 @@
             const list = document.getElementById('addressList');
             try {
                 const res = await apiRequest('/addresses', 'GET', null, true);
-                if (res && res.data && res.data.length > 0) {
+                addresses = (res && res.data) || [];
+                if (addresses.length > 0) {
                     list.innerHTML = res.data.map(a => `
                         <div class="address-box">
                             <div>
                                 <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
-                                    <strong style="font-size: 15px;">${a.recipientName}</strong>
-                                    <span style="font-size: 13px; color: var(--text-muted);">| ${a.recipientPhone}</span>
-                                    ${a.default ? '<span class="badge badge-dark">Mặc định</span>' : ''}
+                                    <strong style="font-size: 15px;">${escapeHtml(a.recipientName)}</strong>
+                                    <span style="font-size: 13px; color: var(--text-muted);">| ${escapeHtml(a.recipientPhone)}</span>
+                                    ${a.default ? '<span class="badge badge-warning">Mặc định</span>' : ''}
                                 </div>
                                 <div style="font-size: 13px; color: var(--text-muted);">
-                                    ${a.detail}, ${a.ward}, ${a.district}, ${a.province}
+                                    ${escapeHtml(a.detail)}, ${escapeHtml(a.ward)}, ${escapeHtml(a.district)}, ${escapeHtml(a.province)}
                                 </div>
                             </div>
                             <div style="display: flex; gap: 8px;">
                                 ${!a.default ? `
                                     <button class="btn btn-outline btn-sm" onclick="setDefaultAddress(${a.id})">Đặt mặc định</button>
                                 ` : ''}
+                                <button class="btn btn-outline btn-sm" onclick="editAddress(${a.id})">Sửa</button>
                                 <button class="btn btn-outline btn-sm" style="color: var(--danger); border-color: var(--danger);" onclick="deleteAddress(${a.id})">Xóa</button>
                             </div>
                         </div>
@@ -187,11 +244,73 @@
             }
         }
 
+        const ADDRESS_FIELDS = ['recipientName', 'recipientPhone', 'province', 'district', 'ward', 'detail'];
+
         function openAddressModal() {
             editingAddressId = null;
             document.getElementById('modalTitle').innerText = 'Thêm địa chỉ mới';
             document.getElementById('addressForm').reset();
+            // Chọn mặc định chỉ có khi thêm mới; địa chỉ đã có dùng nút "Đặt mặc định"
+            document.getElementById('isDefault').closest('.form-group').hidden = false;
             document.getElementById('addressModal').style.display = 'flex';
+        }
+
+        function editAddress(id) {
+            const address = addresses.find(a => a.id === id);
+            if (!address) return;
+            openAddressModal();
+            editingAddressId = id;
+            document.getElementById('modalTitle').innerText = 'Sửa địa chỉ';
+            document.getElementById('isDefault').closest('.form-group').hidden = true;
+            ADDRESS_FIELDS.forEach(field => document.getElementById(field).value = address[field]);
+        }
+
+        function toggleBox(id) {
+            ['profileBox', 'passwordBox'].forEach(box => {
+                const element = document.getElementById(box);
+                element.hidden = box === id ? !element.hidden : true;
+            });
+        }
+
+        async function handleSaveProfile(e) {
+            e.preventDefault();
+            try {
+                const res = await apiRequest('/users/me', 'PUT', {
+                    fullName: document.getElementById('profileName').value.trim(),
+                    phone: document.getElementById('profilePhone').value.trim(),
+                    currentPassword: document.getElementById('profilePassword').value
+                }, true);
+                document.getElementById('profilePassword').value = '';
+                setUser({ ...getUser(), fullName: res.data.fullName });
+                showToast('Đã cập nhật hồ sơ!', 'success');
+                toggleBox('profileBox');
+                renderNavbar();
+                initProfile();
+            } catch (err) {
+                showToast(err.message || 'Lỗi khi cập nhật hồ sơ', 'error');
+            }
+        }
+
+        async function handleChangePassword(e) {
+            e.preventDefault();
+            const newPassword = document.getElementById('newPassword').value;
+            if (newPassword !== document.getElementById('confirmPassword').value) {
+                showToast('Mật khẩu xác nhận không khớp', 'error');
+                return;
+            }
+            try {
+                const res = await apiRequest('/users/me/password', 'POST', {
+                    currentPassword: document.getElementById('currentPassword').value,
+                    newPassword
+                }, true);
+                // Token cũ đã bị thu hồi, dùng token mới để không bị đăng xuất
+                setToken(res.data.accessToken);
+                showToast('Đổi mật khẩu thành công!', 'success');
+                e.target.reset();
+                toggleBox('passwordBox');
+            } catch (err) {
+                showToast(err.message || 'Lỗi khi đổi mật khẩu', 'error');
+            }
         }
 
         function closeAddressModal() {
@@ -211,8 +330,13 @@
             };
 
             try {
-                await apiRequest('/addresses', 'POST', data, true);
-                showToast('Thêm địa chỉ thành công!', 'success');
+                if (editingAddressId) {
+                    await apiRequest(`/addresses/${editingAddressId}`, 'PUT', data, true);
+                    showToast('Đã cập nhật địa chỉ!', 'success');
+                } else {
+                    await apiRequest('/addresses', 'POST', data, true);
+                    showToast('Thêm địa chỉ thành công!', 'success');
+                }
                 closeAddressModal();
                 loadAddresses();
             } catch (err) {
@@ -231,7 +355,7 @@
         }
 
         async function deleteAddress(id) {
-            if (!confirm('Bạn có chắc muốn xóa địa chỉ này?')) return;
+            if (!await askConfirm('Bạn có chắc muốn xóa địa chỉ này?')) return;
             try {
                 await apiRequest(`/addresses/${id}`, 'DELETE', null, true);
                 showToast('Xóa địa chỉ thành công!', 'success');

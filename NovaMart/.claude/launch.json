@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "novamart",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", ".\\gradlew.bat", "bootRun", "--console=plain"],
+      "port": 8082,
+      "autoPort": false
+    }
+  ]
+}

@@ -35,3 +35,15 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### Anh nguoi dung tai len ###
+/uploads/
+
+### Secrets ###
+.env
+
+### Ban sao luu database (chua du lieu nguoi dung) ###
+/backups/
+
+# Anh QR that dung de thu, chua so tai khoan that
+/testdata-local/

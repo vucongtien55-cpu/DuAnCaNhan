@@ -10,6 +10,8 @@ import java.util.Optional;
 @Repository
 public interface ShopRepository extends JpaRepository<Shop, Long> {
 
+    java.util.List<Shop> findByBankStatusOrderByUpdatedAtDesc(String bankStatus);
+
     // Tìm gian hàng theo ID của chủ sở hữu (Seller)
     Optional<Shop> findByOwnerId(Long ownerId);
 

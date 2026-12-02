@@ -228,12 +228,85 @@ function t(key) {
 
 function setLanguage(lang) {
     if (lang === 'vi' || lang === 'en') {
-        currentLang = lang;
         localStorage.setItem('novamart_lang', lang);
-        applyTranslations();
-        // Dispatch custom event for page listeners
-        window.dispatchEvent(new CustomEvent('languageChanged', { detail: { lang } }));
+        // Tải lại trang để mọi chữ (kể cả phần dựng bằng JavaScript) hiện đúng ngôn ngữ
+        window.location.reload();
     }
+}
+
+// ---- Dịch theo nguyên câu (từ điển ở i18n-en.js) ----
+
+// Trả về bản tiếng Anh, hoặc null nếu đoạn chữ không có trong từ điển
+function lookupEnglish(text) {
+    if (EN_PHRASES[text]) return EN_PHRASES[text];
+    for (const [pattern, replacement] of EN_PATTERNS) {
+        const match = text.match(pattern);
+        if (match) {
+            return replacement.replace(/\$(\d)/g, (_, i) => EN_PHRASES[match[i]] || match[i]);
+        }
+    }
+    return null;
+}
+
+function translatePhrase(raw) {
+    if (currentLang !== 'en' || !raw) return raw;
+    const text = raw.replace(/\s+/g, ' ').trim();
+    if (!text) return raw;
+
+    let result = lookupEnglish(text);
+    if (result === null) {
+        // Bỏ qua biểu tượng đứng đầu ("🏪 Gian hàng: ...", "🗑️ ...")
+        const [, icon, rest] = text.match(/^([^\p{L}\p{N}"(+←‹©±-]*)(.*)$/u);
+        const translated = icon && rest ? lookupEnglish(rest) : null;
+        if (translated !== null) result = icon + translated;
+    }
+    if (result === null && text.includes('. ')) {
+        // Nhiều lỗi nhập liệu được ghép bằng ". "
+        const parts = text.split('. ').map(lookupEnglish);
+        if (parts.every(part => part !== null)) result = parts.join('. ');
+    }
+    if (result === null) return raw;
+    return raw.match(/^\s*/)[0] + result + raw.match(/\s*$/)[0];
+}
+
+const TRANSLATED_ATTRIBUTES = ['placeholder', 'title', 'aria-label'];
+
+function translateTree(node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+        const parent = node.parentElement;
+        if (!parent || parent.closest('script, style, textarea, [data-no-i18n]')) return;
+        const next = translatePhrase(node.nodeValue);
+        if (next !== node.nodeValue) node.nodeValue = next;
+        return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    TRANSLATED_ATTRIBUTES.forEach(name => {
+        const value = node.getAttribute(name);
+        if (!value) return;
+        const next = translatePhrase(value);
+        if (next !== value) node.setAttribute(name, next);
+    });
+    node.childNodes.forEach(translateTree);
+}
+
+if (currentLang === 'en') {
+    document.documentElement.lang = 'en';
+
+    // Hộp thoại của trình duyệt không nằm trong DOM nên phải dịch riêng
+    const nativeConfirm = window.confirm.bind(window);
+    const nativePrompt = window.prompt.bind(window);
+    window.confirm = message => nativeConfirm(translatePhrase(message));
+    window.prompt = (message, value) => nativePrompt(translatePhrase(message), value);
+
+    // Trang dựng nội dung sau khi gọi API, nên theo dõi mọi thay đổi của DOM
+    new MutationObserver(mutations => mutations.forEach(mutation => {
+        if (mutation.type === 'childList') mutation.addedNodes.forEach(translateTree);
+        else translateTree(mutation.target);
+    })).observe(document.documentElement, {
+        childList: true, subtree: true, characterData: true,
+        attributes: true, attributeFilter: TRANSLATED_ATTRIBUTES
+    });
+    document.addEventListener('DOMContentLoaded', () => translateTree(document.documentElement));
 }
 
 function applyTranslations() {

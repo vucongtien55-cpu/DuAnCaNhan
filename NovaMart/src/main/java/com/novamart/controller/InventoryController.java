@@ -22,8 +22,9 @@ public class InventoryController {
 
     // Xem tồn kho hiện tại của một biến thể
     @GetMapping("/variants/{variantId}")
-    public ResponseEntity<ApiResponse<InventoryResponse>> getInventory(@PathVariable Long variantId) {
-        InventoryResponse inventory = inventoryService.getInventoryResponseByVariantId(variantId);
+    public ResponseEntity<ApiResponse<InventoryResponse>> getInventory(Authentication authentication,
+                                                                       @PathVariable Long variantId) {
+        InventoryResponse inventory = inventoryService.getInventoryResponseByVariantId(authentication.getName(), variantId);
         return ResponseEntity.ok(ApiResponse.success(inventory));
     }
 

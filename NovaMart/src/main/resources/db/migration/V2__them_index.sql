@@ -1,0 +1,19 @@
+-- Index cho cac cot khoa ngoai hay dung de loc (PostgreSQL khong tu tao)
+CREATE INDEX IF NOT EXISTS idx_anh_san_pham_san_pham_id ON anh_san_pham (san_pham_id);
+CREATE INDEX IF NOT EXISTS idx_bien_the_san_pham_san_pham_id ON bien_the_san_pham (san_pham_id);
+CREATE INDEX IF NOT EXISTS idx_chi_tiet_don_hang_don_hang_gian_hang_id ON chi_tiet_don_hang (don_hang_gian_hang_id);
+CREATE INDEX IF NOT EXISTS idx_chi_tiet_don_hang_bien_the_id ON chi_tiet_don_hang (bien_the_id);
+CREATE INDEX IF NOT EXISTS idx_danh_gia_san_pham_id ON danh_gia (san_pham_id);
+CREATE INDEX IF NOT EXISTS idx_danh_muc_danh_muc_cha_id ON danh_muc (danh_muc_cha_id);
+CREATE INDEX IF NOT EXISTS idx_dia_chi_nguoi_dung_id ON dia_chi (nguoi_dung_id);
+CREATE INDEX IF NOT EXISTS idx_don_hang_gian_hang_don_hang_tong_id ON don_hang_gian_hang (don_hang_tong_id);
+CREATE INDEX IF NOT EXISTS idx_don_hang_gian_hang_gian_hang_id ON don_hang_gian_hang (gian_hang_id);
+CREATE INDEX IF NOT EXISTS idx_don_hang_tong_khach_hang_id ON don_hang_tong (khach_hang_id);
+CREATE INDEX IF NOT EXISTS idx_don_hang_tong_ma_giam_gia ON don_hang_tong (ma_giam_gia);
+CREATE INDEX IF NOT EXISTS idx_lich_su_kho_hang_bien_the_id ON lich_su_kho_hang (bien_the_id);
+CREATE INDEX IF NOT EXISTS idx_san_pham_gian_hang_id ON san_pham (gian_hang_id);
+CREATE INDEX IF NOT EXISTS idx_san_pham_danh_muc_id ON san_pham (danh_muc_id);
+CREATE INDEX IF NOT EXISTS idx_san_pham_trang_thai ON san_pham (trang_thai);
+CREATE INDEX IF NOT EXISTS idx_san_pham_gio_hang_gio_hang_id ON san_pham_gio_hang (gio_hang_id);
+CREATE INDEX IF NOT EXISTS idx_thong_bao_nguoi_dung_id ON thong_bao (nguoi_dung_id);
+CREATE INDEX IF NOT EXISTS idx_nguoi_dung_so_dien_thoai ON nguoi_dung (so_dien_thoai);

@@ -83,13 +83,25 @@ public class SecurityConfig {
                                 "/js/**",
                                 "/assets/**",
                                 "/images/**",
+                                "/uploads/**",
                                 "/favicon.ico"
                         ).permitAll()
 
+                        // Đăng xuất cần token hợp lệ (phải đặt trước rule permitAll của /auth/**)
+                        .requestMatchers("/api/v1/auth/logout").authenticated()
+
                         // Public Endpoints
-                        .requestMatchers("/api/v1/auth/**", "/api/v1/health", "/actuator/**").permitAll()
+                        .requestMatchers("/api/v1/auth/**","/api/v1/health", "/actuator/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                        // Phải đặt trước rule GET công khai của /categories/**
+                        .requestMatchers("/api/v1/categories/admin/**").hasAuthority("ROLE_ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/products/**", "/api/v1/categories/**", "/api/v1/shops/**").permitAll()
+
+                        // Hai ngoại lệ phải đặt trước rule /seller/**:
+                        // người nộp hồ sơ (chưa có role Seller) xem trạng thái; Admin được đổi trạng thái đơn/sản phẩm
+                        .requestMatchers(HttpMethod.GET, "/api/v1/seller/shops/me").authenticated()
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/seller/shop-orders/*/status",
+                                "/api/v1/seller/products/*/status").hasAnyAuthority("ROLE_SELLER", "ROLE_ADMIN")
 
                         // Role Seller Endpoints
                         .requestMatchers("/api/v1/seller/**").hasAuthority("ROLE_SELLER")

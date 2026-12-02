@@ -5,12 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Quản lý sản phẩm - Kênh Người Bán</title>
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/admin.css">
     <style>
         .product-table-card {
             background: var(--bg-white);
             border: 1px solid var(--border-color);
             border-radius: var(--radius-lg);
-            overflow: hidden;
+            overflow-x: auto;
             margin-top: 24px;
         }
         .data-table {
@@ -33,21 +34,37 @@
         }
         .variant-input-row {
             display: grid;
-            grid-template-columns: 1.2fr 1fr 1fr 1fr 40px;
-            gap: 10px;
+            grid-template-columns: 44px 1.9fr 0.9fr 1fr 1fr 0.7fr 32px;
+            gap: 8px;
             align-items: center;
             margin-bottom: 10px;
         }
+        .variant-input-row .form-control { min-width: 0; padding-left: 10px; padding-right: 6px; }
+        .image-preview { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+        .image-item { position: relative; width: 92px; height: 92px; border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden;
+            display: grid; place-items: center; font-size: 11px; text-align: center; color: var(--text-muted); }
+        .image-item img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #fff; }
+        .image-item button { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border: 0; border-radius: 50%;
+            background: rgba(22, 22, 26, 0.75); color: #fff; cursor: pointer; font-size: 12px; line-height: 1; }
+        .image-item .main-tag { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255, 107, 0, 0.92); color: #fff; font-weight: 700; padding: 2px 0; }
+        .variant-image { position: relative; width: 44px; height: 44px; border: 1px dashed var(--border-color); border-radius: 8px; overflow: hidden;
+            display: grid; place-items: center; cursor: pointer; font-size: 18px; color: var(--text-muted); }
+        .variant-image img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #fff; }
+        .variant-image input { display: none; }
+        .bulk-box { border: 1px solid var(--border-color); border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+        .bulk-box summary { cursor: pointer; font-weight: 700; font-size: 13px; }
+        .bulk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 8px; }
+        .bulk-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .bulk-row .form-control { width: 130px; }
+        .price-range { font-size: 13px; color: var(--text-muted); margin-top: 8px; }
+        .pager { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
     </style>
 </head>
-<body>
-    <header class="site-header" id="siteHeader"></header>
-
-    <div class="container section-block">
+<body class="admin" data-panel="seller">
+    <div class="container">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
             <div>
-                <a href="/seller-dashboard.html" style="font-size: 13px; color: var(--text-muted);">← Quay lại Dashboard</a>
-                <h1 style="font-size: 26px; font-weight: 800; margin-top: 4px;">Sản phẩm của gian hàng</h1>
+                <h1 style="font-size: 26px; font-weight: 800; ">Sản phẩm của gian hàng</h1>
             </div>
             <button class="btn btn-primary" onclick="openAddProductModal()">+ Đăng sản phẩm mới</button>
         </div>
@@ -69,17 +86,18 @@
                 </tbody>
             </table>
         </div>
+        <div class="pager" id="productPager"></div>
     </div>
 
     <!-- Modal Add Product -->
     <div id="addProductModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center; overflow-y: auto; padding: 40px 10px;">
-        <div style="background: white; padding: 36px; border-radius: var(--radius-lg); width: 100%; max-width: 680px; box-shadow: var(--shadow-lg);">
+        <div style="background: white; padding: 36px; border-radius: var(--radius-lg); width: 100%; max-width: 840px; box-shadow: var(--shadow-lg);">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                <h3 style="font-size: 20px; font-weight: 800;">Đăng tác phẩm / Sản phẩm mới</h3>
+                <h3 style="font-size: 20px; font-weight: 800;" id="productModalTitle">Đăng tác phẩm / Sản phẩm mới</h3>
                 <button onclick="closeAddProductModal()" style="background: none; border: none; font-size: 20px; cursor: pointer;">✕</button>
             </div>
 
-            <form id="createProductForm" onsubmit="handleCreateProduct(event)">
+            <form id="createProductForm" onsubmit="handleCreateProduct(event)" oninput="showPriceRange()">
                 <div class="form-group">
                     <label class="form-label">Tên sản phẩm *</label>
                     <input type="text" id="pName" class="form-control" placeholder="Ví dụ: Ấm trà Tử Sa Bát Tràng đắp nổi thủ công" required>
@@ -97,7 +115,11 @@
 
                 <div class="form-group">
                     <label class="form-label">Đường dẫn ảnh sản phẩm (mỗi link 1 dòng)</label>
-                    <textarea id="pImageUrls" class="form-control" rows="2" placeholder="https://example.com/anh1.jpg&#10;https://example.com/anh2.jpg"></textarea>
+                    <textarea id="pImageUrls" class="form-control" rows="2" placeholder="https://example.com/anh1.jpg&#10;https://example.com/anh2.jpg" oninput="renderImagePreview()"></textarea>
+                    <label class="form-label" for="pImageFiles" style="margin-top: 10px;">Hoặc tải ảnh từ máy (ảnh lớn được tự thu nhỏ)</label>
+                    <input type="file" id="pImageFiles" accept="image/jpeg,image/png,image/gif,image/webp" multiple
+                           onchange="handleImageFiles(this)">
+                    <div class="image-preview" id="imagePreview"></div>
                 </div>
 
                 <!-- Dynamic Variants Builder -->
@@ -107,9 +129,30 @@
                         <button type="button" class="btn btn-outline btn-sm" onclick="addVariantRow()">+ Thêm biến thể</button>
                     </div>
 
+                    <details class="bulk-box">
+                        <summary>Tạo nhanh nhiều phân loại cùng lúc</summary>
+                        <div class="bulk-grid">
+                            <div>
+                                <label class="form-label" for="bulkFirst">Nhóm 1 (mỗi dòng một lựa chọn)</label>
+                                <textarea id="bulkFirst" class="form-control" rows="4" placeholder="8GB/SSD128GB&#10;16GB/SSD256GB"></textarea>
+                            </div>
+                            <div>
+                                <label class="form-label" for="bulkSecond">Nhóm 2 (không bắt buộc)</label>
+                                <textarea id="bulkSecond" class="form-control" rows="4" placeholder="LCD 22&#10;LCD 24"></textarea>
+                            </div>
+                        </div>
+                        <div class="bulk-row">
+                            <input type="number" id="bulkPrice" class="form-control" min="1" placeholder="Giá bán ₫">
+                            <input type="number" id="bulkStock" class="form-control" min="0" placeholder="Tồn kho">
+                            <button type="button" class="btn btn-primary btn-sm" onclick="generateVariants()">Tạo phân loại</button>
+                            <button type="button" class="btn btn-outline btn-sm" onclick="applyToAll()">Áp giá, tồn kho cho tất cả</button>
+                        </div>
+                    </details>
+
                     <div id="variantsBuilderContainer">
                         <!-- Variant rows -->
                     </div>
+                    <p class="price-range" id="priceRange"></p>
                 </div>
 
                 <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 30px;">
@@ -120,13 +163,15 @@
         </div>
     </div>
 
-    <footer class="site-footer" id="siteFooter"></footer>
-
+    <script src="/js/i18n-en.js"></script>
     <script src="/js/translations.js"></script>
     <script src="/js/api.js"></script>
     <script src="/js/navbar.js"></script>
+    <script src="/js/admin-layout.js"></script>
     <script>
         let variantRowCount = 0;
+        let editingProductId = null; // null: đang đăng sản phẩm mới
+        let sellerProducts = [];
 
         async function initProducts() {
             if (!isLoggedIn()) {
@@ -142,108 +187,344 @@
                 const res = await apiRequest('/categories');
                 if (res && res.data) {
                     const select = document.getElementById('pCategory');
-                    select.innerHTML = res.data.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+                    select.innerHTML = res.data.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
                 }
             } catch (e) {
                 console.error(e);
             }
         }
 
+        const PAGE_SIZE = 10;
+        let currentPage = 0;
+
+        // API không nhận kiểu sắp xếp nên tải hết rồi tự xếp mới nhất lên đầu và chia trang
         async function loadSellerProducts() {
             const tbody = document.getElementById('sellerProductTbody');
             try {
-                const res = await apiRequest('/seller/products?size=50', 'GET', null, true);
-                if (res && res.data && res.data.content && res.data.content.length > 0) {
-                    tbody.innerHTML = res.data.content.map(p => `
+                const all = [];
+                for (let page = 0, totalPages = 1; page < totalPages; page++) {
+                    const data = (await apiRequest(`/seller/products?page=${page}&size=100`, 'GET', null, true)).data;
+                    all.push(...data.content);
+                    totalPages = data.totalPages;
+                }
+                sellerProducts = all.sort((a, b) => b.id - a.id);
+                renderProducts();
+            } catch (e) {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--danger);">${escapeHtml(e.message)}</td></tr>`;
+            }
+        }
+
+        function renderPager(totalPages) {
+            const pager = document.getElementById('productPager');
+            pager.innerHTML = '';
+            if (totalPages <= 1) return;
+            const addButton = (label, target, disabled, active) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = `btn btn-sm ${active ? 'btn-primary' : 'btn-outline'}`;
+                button.textContent = label;
+                button.disabled = disabled;
+                button.onclick = () => { currentPage = target; renderProducts(); };
+                pager.appendChild(button);
+            };
+            addButton('‹ Trước', currentPage - 1, currentPage === 0, false);
+            for (let i = 0; i < totalPages; i++) addButton(String(i + 1), i, false, i === currentPage);
+            addButton('Sau ›', currentPage + 1, currentPage >= totalPages - 1, false);
+        }
+
+        function renderProducts() {
+            const tbody = document.getElementById('sellerProductTbody');
+            const totalPages = Math.ceil(sellerProducts.length / PAGE_SIZE);
+            currentPage = Math.max(0, Math.min(currentPage, totalPages - 1));
+            renderPager(totalPages);
+                if (sellerProducts.length > 0) {
+                    tbody.innerHTML = sellerProducts.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE).map(p => `
                         <tr>
                             <td>
                                 <div style="display: flex; align-items: center; gap: 12px;">
-                                    <img src="${(p.imageUrls && p.imageUrls.length > 0) ? p.imageUrls[0] : 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=100&q=80'}" style="width: 50px; height: 50px; object-fit: cover; border-radius: var(--radius-sm);">
+                                    <img src="${safeImageUrl(p.imageUrls && p.imageUrls[0], 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=100&q=80')}" style="width: 50px; height: 50px; object-fit: cover; border-radius: var(--radius-sm);">
                                     <div>
-                                        <strong>${p.name}</strong>
-                                        <div style="font-size: 12px; color: var(--text-muted);">Slug: ${p.slug}</div>
+                                        <strong>${escapeHtml(p.name)}</strong>
+                                        <div style="font-size: 12px; color: var(--text-muted);">Slug: ${escapeHtml(p.slug)}</div>
                                     </div>
                                 </div>
                             </td>
-                            <td>${p.categoryName}</td>
-                            <td><strong>${formatPrice(p.minPrice)}</strong></td>
+                            <td>${escapeHtml(p.categoryName)}</td>
+                            <td><strong>${priceText(p)}</strong></td>
                             <td>
                                 ${p.variants ? p.variants.map(v => `
                                     <div style="font-size: 12px;">
-                                        • ${v.variantName} (${v.sku}): <strong>${v.stockAvailable}</strong> tồn
+                                        • ${escapeHtml(v.variantName)} (${escapeHtml(v.sku)}): <strong>${v.stockAvailable}</strong> tồn
                                     </div>
                                 `).join('') : '-'}
                             </td>
-                            <td><span class="badge badge-${p.status === 'ACTIVE' ? 'success' : 'dark'}">${p.status}</span></td>
+                            <td><span class="badge badge-${p.status === 'ACTIVE' ? 'success' : 'dark'}">${escapeHtml(statusLabel('product', p.status))}</span>${p.approvalNote ? `<div style="font-size: 12px; color: var(--danger);" data-no-i18n>${escapeHtml(p.approvalNote)}</div>` : ''}</td>
                             <td>
                                 <button class="btn btn-outline btn-sm" onclick="toggleProductStatus(${p.id}, '${p.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'}')">
                                     ${p.status === 'ACTIVE' ? 'Tạm ẩn' : 'Bán lại'}
                                 </button>
+                                <button class="btn btn-outline btn-sm" onclick="openEditProductModal(${p.id})">Sửa</button>
+                                <button class="btn btn-outline btn-sm" style="color: var(--danger);" onclick="deleteProduct(${p.id})">Xóa</button>
                             </td>
                         </tr>
                     `).join('');
                 } else {
                     tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 40px; color: var(--text-muted);">Chưa có sản phẩm nào. Hãy đăng sản phẩm đầu tiên!</td></tr>';
                 }
-            } catch (e) {
-                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--danger);">${e.message}</td></tr>`;
-            }
         }
 
-        function openAddProductModal() {
+        let modalSession = 0;   // tăng mỗi lần mở/đóng form: ảnh tải xong muộn không chui sang sản phẩm khác
+        let pendingUploads = 0;
+        let saving = false;
+
+        // Không cho lưu khi ảnh còn đang tải, nếu không sản phẩm sẽ thiếu ảnh
+        function updateSaveButton() {
+            const button = document.getElementById('saveProductBtn');
+            button.disabled = saving || pendingUploads > 0;
+            button.innerText = saving ? 'Đang lưu...' : pendingUploads > 0 ? 'Đang tải ảnh...'
+                : editingProductId ? 'Lưu thay đổi' : 'Đăng bán sản phẩm';
+        }
+
+        function imageUrlList() {
+            return document.getElementById('pImageUrls').value.split('\n').map(u => u.trim()).filter(Boolean);
+        }
+
+        function renderImagePreview() {
+            document.getElementById('imagePreview').innerHTML = imageUrlList().map((url, index) => {
+                const src = safeImageUrl(url, '');
+                return `
+                    <div class="image-item">
+                        <span>Không xem được ảnh</span>
+                        ${src ? `<img src="${src}" alt="" onerror="this.remove()">` : ''}
+                        ${index === 0 ? '<span class="main-tag">Ảnh chính</span>' : ''}
+                        <button type="button" title="Bỏ ảnh" aria-label="Bỏ ảnh" onclick="removeImage(${index})">✕</button>
+                    </div>`;
+            }).join('');
+        }
+
+        function removeImage(index) {
+            document.getElementById('pImageUrls').value = imageUrlList().filter((_, i) => i !== index).join('\n');
+            renderImagePreview();
+        }
+
+        function showProductModal(title) {
+            modalSession++;
+            pendingUploads = 0;
+            saving = false;
             document.getElementById('createProductForm').reset();
             document.getElementById('variantsBuilderContainer').innerHTML = '';
             variantRowCount = 0;
-            addVariantRow('Mặc định', 'SKU-' + Date.now().toString().slice(-6), 250000, 20);
+            document.getElementById('productModalTitle').innerText = title;
             document.getElementById('addProductModal').style.display = 'flex';
+            renderImagePreview();
+            updateSaveButton();
+        }
+
+        function openAddProductModal() {
+            editingProductId = null;
+            showProductModal('Đăng tác phẩm / Sản phẩm mới');
+            // Giá và tồn kho để trống để người bán tự nhập
+            addVariantRow('Mặc định', 'SKU-' + Date.now().toString().slice(-6));
+        }
+
+        function openEditProductModal(id) {
+            const product = sellerProducts.find(p => p.id === id);
+            if (!product) return;
+            editingProductId = id;
+            showProductModal('Sửa sản phẩm');
+            document.getElementById('pName').value = product.name;
+            document.getElementById('pCategory').value = product.categoryId;
+            document.getElementById('pDescription').value = product.description || '';
+            document.getElementById('pImageUrls').value = (product.imageUrls || []).join('\n');
+            product.variants.forEach(v => addVariantRow(v.variantName, v.sku, v.price, v.stockAvailable, v));
+            renderImagePreview();
+        }
+
+        async function handleImageFiles(input) {
+            const session = modalSession;
+            const files = [...input.files];
+            input.value = '';
+            pendingUploads += files.length;
+            updateSaveButton();
+            const box = document.getElementById('pImageUrls');
+            for (const file of files) {
+                try {
+                    const url = await uploadImage(file);
+                    if (session !== modalSession) return; // form đã đóng hoặc đổi sản phẩm
+                    box.value = [box.value.trim(), url].filter(Boolean).join('\n');
+                    renderImagePreview();
+                } catch (e) {
+                    showToast(`${file.name}: ${e.message}`, 'error');
+                }
+                if (session !== modalSession) return;
+                pendingUploads--;
+                updateSaveButton();
+            }
+        }
+
+        async function deleteProduct(id) {
+            if (!await askConfirm('Bạn có chắc muốn xóa sản phẩm này? Thao tác không hoàn tác được.')) return;
+            try {
+                await apiRequest(`/seller/products/${id}`, 'DELETE', null, true);
+                showToast('Đã xóa sản phẩm', 'success');
+                loadSellerProducts();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
         }
 
         function closeAddProductModal() {
+            modalSession++;
             document.getElementById('addProductModal').style.display = 'none';
         }
 
-        function addVariantRow(name = '', sku = '', price = '', stock = '') {
+        function addVariantRow(name = '', sku = '', price = '', stock = '', existing = null) {
             const container = document.getElementById('variantsBuilderContainer');
             const rowId = `vRow_${variantRowCount++}`;
             const div = document.createElement('div');
             div.className = 'variant-input-row';
             div.id = rowId;
+            const image = (existing && existing.imageUrl) || '';
+            div.dataset.image = image;
             div.innerHTML = `
-                <input type="text" class="form-control v-name" placeholder="Tên biến thể" value="${name}" required>
-                <input type="text" class="form-control v-sku" placeholder="Mã SKU" value="${sku}" required>
-                <input type="number" class="form-control v-price" placeholder="Giá bán ₫" value="${price}" required min="1000">
+                <label class="variant-image" title="Ảnh phân loại">
+                    <span>＋</span>
+                    <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" onchange="handleVariantImage(this)" aria-label="Ảnh phân loại">
+                </label>
+                <input type="text" class="form-control v-name" placeholder="Tên biến thể" value="${escapeHtml(name)}" required>
+                <input type="text" class="form-control v-sku" placeholder="Mã SKU" value="${escapeHtml(sku)}" required>
+                <input type="number" class="form-control v-price" placeholder="Giá bán ₫" value="${price}" required min="1">
+                <input type="number" class="form-control v-compare" placeholder="Giá gốc ₫" title="Giá gốc ₫ (tùy chọn): lớn hơn giá bán thì hiện giảm giá"
+                       value="${existing && existing.compareAtPrice ? existing.compareAtPrice : ''}" min="1">
                 <input type="number" class="form-control v-stock" placeholder="Tồn kho" value="${stock}" required min="0">
-                <button type="button" onclick="document.getElementById('${rowId}').remove()" style="background: none; border: none; cursor: pointer; color: var(--danger);">✕</button>
+                <button type="button" onclick="document.getElementById('${rowId}').remove(); showPriceRange()" style="background: none; border: none; cursor: pointer; color: var(--danger);">✕</button>
             `;
+            if (existing) {
+                div.dataset.variantId = existing.id;
+                // Tồn kho của biến thể đã có chỉ đổi ở trang quản lý kho (có ghi lịch sử)
+                const stockInput = div.querySelector('.v-stock');
+                stockInput.disabled = true;
+                stockInput.title = 'Đổi tồn kho ở trang Quản lý kho';
+            }
             container.appendChild(div);
+            showVariantImage(div);
+            showPriceRange();
+        }
+
+        function showVariantImage(row) {
+            const label = row.querySelector('.variant-image');
+            label.querySelector('img')?.remove();
+            const src = safeImageUrl(row.dataset.image, '');
+            if (src) label.insertAdjacentHTML('beforeend', `<img src="${src}" alt="" onerror="this.remove()">`);
+        }
+
+        async function handleVariantImage(input) {
+            if (!input.files.length) return;
+            const row = input.closest('.variant-input-row');
+            const session = modalSession;
+            pendingUploads++;
+            updateSaveButton();
+            try {
+                const url = await uploadImage(input.files[0]);
+                if (session === modalSession) {
+                    row.dataset.image = url;
+                    showVariantImage(row);
+                }
+            } catch (e) {
+                showToast(`${input.files[0].name}: ${e.message}`, 'error');
+            }
+            input.value = '';
+            if (session === modalSession) {
+                pendingUploads--;
+                updateSaveButton();
+            }
+        }
+
+        const linesOf = id => [...new Set(document.getElementById(id).value.split('\n').map(v => v.trim()).filter(Boolean))];
+
+        // Ghép nhóm 1 với nhóm 2 thành từng phân loại; giá của từng dòng sửa lại được sau đó
+        function generateVariants() {
+            const first = linesOf('bulkFirst');
+            const second = linesOf('bulkSecond');
+            if (!first.length) {
+                showToast('Nhập ít nhất một lựa chọn ở nhóm 1', 'error');
+                return;
+            }
+            const names = second.length ? first.flatMap(a => second.map(b => `${a} / ${b}`)) : first;
+            if (names.length > 50) {
+                showToast('Tạo tối đa 50 phân loại một lần', 'error');
+                return;
+            }
+            // Bỏ dòng "Mặc định" chưa nhập gì
+            document.querySelectorAll('.variant-input-row').forEach(row => {
+                if (!row.dataset.variantId && row.querySelector('.v-name').value === 'Mặc định' && !row.querySelector('.v-price').value) {
+                    row.remove();
+                }
+            });
+            const existing = new Set([...document.querySelectorAll('.v-name')].map(i => i.value.trim()));
+            const stamp = Date.now().toString(36).toUpperCase();
+            const price = document.getElementById('bulkPrice').value;
+            const stock = document.getElementById('bulkStock').value;
+            names.filter(name => !existing.has(name))
+                .forEach(name => addVariantRow(name, `SKU-${stamp}-${variantRowCount + 1}`, price, stock));
+        }
+
+        function applyToAll() {
+            const price = document.getElementById('bulkPrice').value;
+            const stock = document.getElementById('bulkStock').value;
+            if (!price && !stock) {
+                showToast('Nhập giá hoặc tồn kho muốn áp dụng', 'error');
+                return;
+            }
+            document.querySelectorAll('.variant-input-row').forEach(row => {
+                if (price) row.querySelector('.v-price').value = price;
+                // Tồn kho của phân loại đã có chỉ đổi ở trang Quản lý kho
+                if (stock && !row.querySelector('.v-stock').disabled) row.querySelector('.v-stock').value = stock;
+            });
+            showPriceRange();
+        }
+
+        function showPriceRange() {
+            const prices = [...document.querySelectorAll('.v-price')].map(i => Number(i.value)).filter(v => v > 0);
+            const box = document.getElementById('priceRange');
+            box.textContent = prices.length
+                ? `Khách sẽ thấy giá: ${priceText({ minPrice: Math.min(...prices), maxPrice: Math.max(...prices) })}`
+                : '';
         }
 
         async function handleCreateProduct(e) {
             e.preventDefault();
-            const btn = document.getElementById('saveProductBtn');
-            btn.innerText = 'Đang lưu...';
-            btn.disabled = true;
+            if (saving) return;
+            if (pendingUploads > 0) {
+                showToast('Vui lòng đợi ảnh tải xong!', 'error');
+                return;
+            }
 
             const rows = document.querySelectorAll('.variant-input-row');
             if (rows.length === 0) {
                 showToast('Phải có ít nhất 1 biến thể sản phẩm!', 'error');
-                btn.innerText = 'Đăng bán sản phẩm';
-                btn.disabled = false;
                 return;
             }
 
             const variants = [];
             rows.forEach(r => {
+                const compare = r.querySelector('.v-compare').value;
                 variants.push({
+                    id: r.dataset.variantId ? Number(r.dataset.variantId) : null,
+                    compareAtPrice: compare ? Number(compare) : null,
                     variantName: r.querySelector('.v-name').value.trim(),
+                    imageUrl: r.dataset.image || null,
                     sku: r.querySelector('.v-sku').value.trim(),
                     price: parseFloat(r.querySelector('.v-price').value),
                     initialStock: parseInt(r.querySelector('.v-stock').value) || 0
                 });
             });
+            if (variants.some(v => v.compareAtPrice !== null && v.compareAtPrice <= v.price)) {
+                showToast('Giá gốc phải lớn hơn giá bán!', 'error');
+                return;
+            }
 
-            const imgText = document.getElementById('pImageUrls').value.trim();
-            const imageUrls = imgText ? imgText.split('\n').map(u => u.trim()).filter(Boolean) : [];
+            const imageUrls = imageUrlList();
 
             const data = {
                 name: document.getElementById('pName').value.trim(),
@@ -253,16 +534,24 @@
                 variants: variants
             };
 
+            saving = true;
+            updateSaveButton();
             try {
-                await apiRequest('/seller/products', 'POST', data, true);
-                showToast('Đăng sản phẩm thành công!', 'success');
+                if (editingProductId) {
+                    await apiRequest(`/seller/products/${editingProductId}`, 'PUT', data, true);
+                    showToast('Đã lưu sản phẩm!', 'success');
+                } else {
+                    await apiRequest('/seller/products', 'POST', data, true);
+                    showToast('Đăng sản phẩm thành công!', 'success');
+                    currentPage = 0; // sản phẩm mới nằm ở đầu danh sách
+                }
                 closeAddProductModal();
                 loadSellerProducts();
             } catch (err) {
                 showToast(err.message || 'Lỗi khi tạo sản phẩm', 'error');
             } finally {
-                btn.innerText = 'Đăng bán sản phẩm';
-                btn.disabled = false;
+                saving = false;
+                updateSaveButton();
             }
         }
 

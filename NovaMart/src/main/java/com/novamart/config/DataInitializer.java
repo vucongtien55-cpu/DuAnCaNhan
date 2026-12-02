@@ -7,10 +7,13 @@ import com.novamart.entity.User;
 import com.novamart.repository.CategoryRepository;
 import com.novamart.repository.RoleRepository;
 import com.novamart.repository.UserRepository;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -21,6 +24,7 @@ import java.util.Set;
  * 2. Khởi tạo tài khoản Administrator mặc định để phê duyệt Shop & quản trị hệ thống
  * 3. Khởi tạo một số danh mục sản phẩm mẫu
  */
+@Slf4j
 @Component
 public class DataInitializer implements CommandLineRunner {
 
@@ -35,6 +39,12 @@ public class DataInitializer implements CommandLineRunner {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Value("${app.admin.email}")
+    private String adminEmail;
+
+    @Value("${app.admin.password}")
+    private String adminPassword;
 
     @Override
     public void run(String... args) {
@@ -68,8 +78,14 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     private void initDefaultAdmin() {
-        String adminEmail = "admin@novamart.com";
+        String adminEmail = this.adminEmail.toLowerCase().trim();
         if (!userRepository.existsByEmail(adminEmail)) {
+            // Không dùng mật khẩu viết cứng: bắt buộc cấu hình ADMIN_PASSWORD mới tạo admin
+            if (!StringUtils.hasText(adminPassword)) {
+                log.warn("Chưa cấu hình ADMIN_PASSWORD, bỏ qua tạo tài khoản admin mặc định ({})", adminEmail);
+                return;
+            }
+
             Role adminRole = roleRepository.findByName(RoleName.ROLE_ADMIN).orElse(null);
             Role customerRole = roleRepository.findByName(RoleName.ROLE_CUSTOMER).orElse(null);
 
@@ -79,7 +95,7 @@ public class DataInitializer implements CommandLineRunner {
 
             User admin = User.builder()
                     .email(adminEmail)
-                    .password(passwordEncoder.encode("Admin@123456"))
+                    .password(passwordEncoder.encode(adminPassword))
                     .fullName("NovaMart Administrator")
                     .phone("0988888888")
                     .status("ACTIVE")

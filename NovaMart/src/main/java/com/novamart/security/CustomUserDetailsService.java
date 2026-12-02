@@ -25,16 +25,15 @@ public class CustomUserDetailsService implements UserDetailsService {
         boolean isAccountNonLocked = !"LOCKED".equalsIgnoreCase(user.getStatus());
 
         // Ánh xạ danh sách Roles thành SimpleGrantedAuthority cho Spring Security
-        return new org.springframework.security.core.userdetails.User(
+        return new CustomUserDetails(
                 user.getEmail(),
                 user.getPassword(),
                 isEnabled,
-                true,
-                true,
                 isAccountNonLocked,
                 user.getRoles().stream()
                         .map(role -> new SimpleGrantedAuthority(role.getName().name()))
-                        .collect(Collectors.toList())
+                        .collect(Collectors.toList()),
+                user.getTokenVersion()
         );
     }
 }

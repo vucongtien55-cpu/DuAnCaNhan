@@ -16,14 +16,6 @@ public class PaymentController {
     @Autowired
     private PaymentService paymentService;
 
-    // Demo/Mock API: Xác nhận thanh toán trực tuyến mô phỏng (MOCK_ONLINE - kiểm tra quyền sở hữu đơn)
-    @PostMapping("/mock/confirm/{orderId}")
-    public ResponseEntity<ApiResponse<PaymentResponse>> confirmMockPayment(Authentication authentication,
-                                                                           @PathVariable Long orderId) {
-        PaymentResponse payment = paymentService.confirmMockPayment(authentication.getName(), orderId);
-        return ResponseEntity.ok(ApiResponse.success("Xác nhận thanh toán mô phỏng thành công", payment));
-    }
-
     // Admin / Shipper API: Xác nhận đã thu tiền đơn COD
     @PatchMapping("/admin/cod-collected/{orderId}")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")

@@ -37,14 +37,20 @@ public class InventoryServiceImpl implements InventoryService {
     }
 
     @Override
-    public InventoryResponse getInventoryResponseByVariantId(Long variantId) {
+    public InventoryResponse getInventoryResponseByVariantId(String sellerEmail, Long variantId) {
+        User seller = userRepository.findByEmail(sellerEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
         Inventory inventory = getInventoryByVariantId(variantId);
+        if (!inventory.getVariant().getProduct().getShop().getOwner().getId().equals(seller.getId())) {
+            throw new BadRequestException("Bạn không có quyền xem kho của sản phẩm không thuộc gian hàng của mình!");
+        }
         return mapToInventoryResponse(inventory);
     }
 
     @Override
     @Transactional
     public InventoryResponse adjustStock(String sellerEmail, Long variantId, int changeQuantity, String note) {
+        com.novamart.dto.request.InputRules.requireMaxLength(note, 255, "Ghi chú");
         User seller = userRepository.findByEmail(sellerEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
 
@@ -123,6 +129,27 @@ public class InventoryServiceImpl implements InventoryService {
                 .referenceType("ORDER")
                 .referenceId(orderId)
                 .note("Hoàn tồn kho từ đơn hàng bị hủy #" + orderId)
+                .build();
+        transactionRepository.save(tx);
+    }
+
+    @Override
+    @Transactional
+    public void commitStock(Long variantId, int quantity, Long orderId) {
+        Inventory inventory = inventoryRepository.findByVariantIdWithLock(variantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông tin kho của biến thể ID: " + variantId));
+
+        // Số lượng khả dụng đã bị trừ từ lúc giữ chỗ, giờ chỉ bỏ phần giữ chỗ
+        inventory.setQuantityReserved(Math.max(0, inventory.getQuantityReserved() - quantity));
+        inventoryRepository.save(inventory);
+
+        InventoryTransaction tx = InventoryTransaction.builder()
+                .variant(inventory.getVariant())
+                .changeQuantity(-quantity)
+                .transactionType("SALE")
+                .referenceType("ORDER")
+                .referenceId(orderId)
+                .note("Xuất kho cho đơn hàng đã giao #" + orderId)
                 .build();
         transactionRepository.save(tx);
     }

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Đơn hàng của Shop - Kênh Người Bán</title>
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/admin.css">
     <style>
         .seller-order-card {
             background: var(--bg-white);
@@ -27,14 +28,11 @@
         .status-CANCELLED { background: var(--danger-bg); color: var(--danger); }
     </style>
 </head>
-<body>
-    <header class="site-header" id="siteHeader"></header>
-
-    <div class="container section-block">
+<body class="admin" data-panel="seller">
+    <div class="container">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
             <div>
-                <a href="/seller-dashboard.html" style="font-size: 13px; color: var(--text-muted);">← Quay lại Dashboard</a>
-                <h1 style="font-size: 26px; font-weight: 800; margin-top: 4px;">Đơn hàng cần xử lý</h1>
+                <h1 style="font-size: 26px; font-weight: 800; ">Đơn hàng cần xử lý</h1>
             </div>
             <div>
                 <button class="btn btn-outline btn-sm" onclick="loadShopOrders()">🔄 Làm mới</button>
@@ -46,12 +44,37 @@
         </div>
     </div>
 
-    <footer class="site-footer" id="siteFooter"></footer>
-
+    <script src="/js/i18n-en.js"></script>
     <script src="/js/translations.js"></script>
     <script src="/js/api.js"></script>
     <script src="/js/navbar.js"></script>
+    <script src="/js/admin-layout.js"></script>
     <script>
+        // Chỉ đưa ra bước kế tiếp hợp lệ (server cũng kiểm tra); đơn đã kết thúc không còn gì để đổi
+        const NEXT_STEP = {
+            PENDING: ['CONFIRMED', 'Xác nhận đơn'],
+            CONFIRMED: ['PROCESSING', 'Đang chuẩn bị hàng'],
+            PROCESSING: ['SHIPPING', 'Bàn giao vận chuyển'],
+            SHIPPING: ['DELIVERED', 'Đã giao thành công']
+        };
+
+        function statusSelect(order) {
+            const next = NEXT_STEP[order.status];
+            if (!next) return '';
+            // Chưa trả tiền thì chỉ được hủy
+            // Nút xác nhận thủ công chỉ có khi hệ thống bật chế độ thử nghiệm
+            const manual = order.manualConfirmAllowed
+                ? `<button type="button" class="btn btn-outline btn-sm" onclick="confirmReceived(${order.shopOrderId})">Đã nhận tiền (thử nghiệm)</button>` : '';
+            const waiting = order.awaitingPayment ? `<span class="badge badge-warning">Chờ khách thanh toán</span>${manual}` : '';
+            return waiting + `
+                <select class="form-control" style="width: auto; padding: 4px 10px; font-size: 13px;"
+                        onchange="updateOrderStatus(${order.shopOrderId}, this.value)">
+                    <option value="" disabled selected>Cập nhật trạng thái...</option>
+                    ${order.awaitingPayment ? '' : `<option value="${next[0]}">${next[1]}</option>`}
+                    <option value="CANCELLED">Hủy đơn hàng</option>
+                </select>`;
+        }
+
         async function loadShopOrders() {
             if (!isLoggedIn()) {
                 window.location.href = '/login.html';
@@ -59,6 +82,7 @@
             }
 
             const container = document.getElementById('shopOrdersContainer');
+            refreshPendingShopCount();
 
             try {
                 const res = await apiRequest('/seller/shop-orders?size=50', 'GET', null, true);
@@ -78,52 +102,60 @@
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
                             <div>
                                 <span style="font-size: 13px; color: var(--text-muted);">Mã đơn con:</span>
-                                <strong style="font-size: 16px; margin-left: 4px;">#${order.shopOrderCode}</strong>
+                                <strong style="font-size: 16px; margin-left: 4px;">#${escapeHtml(order.shopOrderCode)}</strong>
                             </div>
-                            <div style="display: flex; align-items: center; gap: 12px;">
-                                <span class="status-badge status-${order.status}">${order.status}</span>
+                            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                                <span class="status-badge status-${escapeHtml(order.status)}">${escapeHtml(statusLabel('shopOrder', order.status))}</span>
                                 
-                                <!-- Status Update Dropdown -->
-                                <select class="form-control" style="width: auto; padding: 4px 10px; font-size: 13px;" 
-                                        onchange="updateOrderStatus(${order.shopOrderId}, this.value)">
-                                    <option value="" disabled selected>Cập nhật trạng thái...</option>
-                                    <option value="CONFIRMED">Xác nhận đơn (CONFIRMED)</option>
-                                    <option value="PROCESSING">Đang chuẩn bị hàng (PROCESSING)</option>
-                                    <option value="SHIPPING">Bàn giao vận chuyển (SHIPPING)</option>
-                                    <option value="DELIVERED">Đã giao thành công (DELIVERED)</option>
-                                    <option value="CANCELLED">Hủy đơn hàng (CANCELLED)</option>
-                                </select>
+                                ${statusSelect(order)}
                             </div>
                         </div>
+
+                        ${order.transfer ? `<p style="font-size: 13px; color: var(--text-muted); margin-bottom: 10px;">
+                            <span>Khách cần chuyển:</span> <strong>${formatPrice(order.transfer.amount)}</strong> · <span>Nội dung:</span>
+                            <strong data-no-i18n>${escapeHtml(order.transfer.content)}</strong></p>` : ''}
+
+                        ${order.paymentSource === 'MANUAL_TEST' ? '<p style="font-size: 13px; color: var(--text-muted); margin-bottom: 10px;">Tiền được xác nhận thủ công (chế độ thử nghiệm).</p>' : ''}
 
                         <!-- Items -->
                         <div style="background: #faf9f6; border-radius: var(--radius-md); padding: 16px; margin-bottom: 16px;">
                             ${order.items ? order.items.map(it => `
                                 <div style="display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 8px;">
                                     <div>
-                                        <strong>${it.productName}</strong> 
-                                        <span style="color: var(--text-muted);">(${it.variantName} - ${it.sku})</span>
+                                        <strong>${escapeHtml(it.productName)}</strong> 
+                                        <span style="color: var(--text-muted);">(${escapeHtml(it.variantName)} - ${escapeHtml(it.sku)})</span>
                                         <span style="margin-left: 6px;">x ${it.quantity}</span>
                                     </div>
-                                    <div style="font-weight: 700;">${formatPrice(it.lineTotal)}</div>
+                                    <div style="font-weight: 700; white-space: nowrap; margin-left: 12px;">${formatPrice(it.lineTotal)}</div>
                                 </div>
                             `).join('') : ''}
                         </div>
 
                         <div style="display: flex; justify-content: flex-end; align-items: center; gap: 12px;">
                             <span style="font-size: 14px; color: var(--text-muted);">Doanh thu thực nhận:</span>
-                            <strong style="font-size: 18px; color: #191716;">${formatPrice(order.sellerAmount)}</strong>
+                            <strong style="font-size: 18px; color: var(--primary-accent);">${formatPrice(order.sellerAmount)}</strong>
                         </div>
                     </div>
                 `).join('');
 
             } catch (e) {
-                container.innerHTML = `<div style="text-align: center; color: var(--danger); padding: 40px;">${e.message}</div>`;
+                container.innerHTML = `<div style="text-align: center; color: var(--danger); padding: 40px;">${escapeHtml(e.message)}</div>`;
             }
         }
 
+        async function confirmReceived(orderId) {
+            if (!await askConfirm('Chế độ thử nghiệm: đây không phải xác nhận từ ngân hàng. Bạn đã kiểm tra tài khoản và nhận đủ tiền?')) return;
+            try {
+                await apiRequest(`/seller/shop-orders/${orderId}/payment-received`, 'PATCH', null, true);
+                showToast('Đã xác nhận nhận tiền', 'success');
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+            loadShopOrders();
+        }
+
         async function updateOrderStatus(orderId, status) {
-            if (!confirm(`Bạn có chắc muốn chuyển trạng thái đơn hàng sang ${status}?`)) {
+            if (!await askConfirm(`Bạn có chắc muốn chuyển trạng thái đơn hàng sang "${statusLabel('shopOrder', status)}"?`)) {
                 loadShopOrders();
                 return;
             }

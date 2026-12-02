@@ -49,8 +49,13 @@ public class CartServiceImpl implements CartService {
         ProductVariant variant = variantRepository.findById(request.getVariantId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy biến thể sản phẩm"));
 
+        if (variant.getProduct().getShop().getOwner().getId().equals(cart.getUser().getId())) {
+            throw new BadRequestException("Bạn không thể mua sản phẩm của chính gian hàng mình!");
+        }
+
         // Kiểm tra trạng thái đang bán của sản phẩm và biến thể
-        if (!variant.isActive() || !"ACTIVE".equals(variant.getProduct().getStatus())) {
+        if (!variant.isActive() || !"ACTIVE".equals(variant.getProduct().getStatus())
+                || !"ACTIVE".equals(variant.getProduct().getShop().getStatus())) {
             throw new BadRequestException("Sản phẩm này hiện đã ngưng kinh doanh!");
         }
 
@@ -95,7 +100,11 @@ public class CartServiceImpl implements CartService {
             throw new BadRequestException("Bạn không có quyền sửa giỏ hàng này");
         }
 
-        if (quantity <= 0) {
+        if (quantity < 0) {
+            throw new BadRequestException("Số lượng không được âm");
+        }
+        // 0 nghĩa là bỏ món khỏi giỏ (nút "-" khi còn 1)
+        if (quantity == 0) {
             cartItemRepository.delete(item);
         } else {
             Inventory inventory = inventoryRepository.findByVariantId(item.getVariant().getId()).orElse(null);
@@ -168,7 +177,7 @@ public class CartServiceImpl implements CartService {
                         .productName(item.getVariant().getProduct().getName())
                         .variantName(item.getVariant().getVariantName())
                         .sku(item.getVariant().getSku())
-                        .imageUrl(primaryImg)
+                        .imageUrl(item.getVariant().getImageUrl() != null ? item.getVariant().getImageUrl() : primaryImg)
                         .unitPrice(unitPrice)
                         .quantity(item.getQuantity())
                         .lineTotal(lineTotal)

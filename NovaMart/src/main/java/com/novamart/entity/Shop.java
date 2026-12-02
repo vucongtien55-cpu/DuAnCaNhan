@@ -37,6 +37,34 @@ public class Shop {
     @Column(name = "trang_thai", nullable = false, length = 20)
     private String status; // PENDING, ACTIVE, REJECTED, SUSPENDED
 
+    // Tài khoản nhận tiền chuyển khoản (mã BIN ngân hàng theo NAPAS)
+    @Column(name = "ma_ngan_hang", length = 6)
+    private String bankCode;
+
+    @Column(name = "so_tai_khoan", length = 19)
+    private String bankAccountNumber;
+
+    @Column(name = "ten_chu_tai_khoan", length = 50)
+    private String bankAccountName;
+
+    @Column(name = "loai_tai_khoan", length = 8)
+    private String bankAccountType; // QRIBFTTA, QRIBFTTC
+
+    @Column(name = "trang_thai_tai_khoan", length = 12)
+    private String bankStatus; // UNVERIFIED, PENDING, VERIFIED, REJECTED
+
+    @Column(name = "ma_xac_minh_tk", length = 12)
+    private String bankVerificationCode;
+
+    @Column(name = "ghi_chu_tai_khoan", length = 500)
+    private String bankNote;
+
+    // Chỉ tài khoản đã xác minh mới được nhận chuyển khoản
+    public boolean acceptsTransfer() {
+        return "VERIFIED".equals(bankStatus) && bankCode != null && bankAccountNumber != null
+                && bankAccountName != null && bankAccountType != null;
+    }
+
     @Column(name = "ghi_chu_quan_tri", length = 500)
     private String adminNote;
 
