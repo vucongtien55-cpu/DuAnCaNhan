@@ -14,4 +14,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     // Kiểm tra email đã tồn tại trong hệ thống chưa (dùng khi đăng ký tài khoản)
     Boolean existsByEmail(String email);
+
+    // Tìm kiếm người dùng theo token đặt lại mật khẩu
+    Optional<User> findByPasswordResetToken(String passwordResetToken);
 }

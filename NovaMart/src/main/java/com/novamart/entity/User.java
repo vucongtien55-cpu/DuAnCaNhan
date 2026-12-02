@@ -46,6 +46,33 @@ public class User {
     )
     private Set<Role> roles = new HashSet<>();
 
+    // ===== THÔNG TIN ĐĂNG NHẬP THẤT BẠI & KHÓA TÀI KHOẢN =====
+    /** Số lần đăng nhập sai liên tiếp */
+    @Column(name = "so_lan_dang_nhap_sai", nullable = false, columnDefinition = "integer default 0")
+    private int failedLoginAttempts = 0;
+
+    /** Thời điểm tài khoản bị khóa do sai mật khẩu */
+    @Column(name = "thoi_gian_khoa")
+    private LocalDateTime lockedAt;
+
+    // ===== QUÊN MẬT KHẨU =====
+    /** Token reset mật khẩu (UUID) */
+    @Column(name = "token_dat_lai_mat_khau", length = 100)
+    private String passwordResetToken;
+
+    /** Thời hạn token reset mật khẩu (30 phút) */
+    @Column(name = "han_token_dat_lai")
+    private LocalDateTime passwordResetTokenExpiry;
+
+    // ===== ĐĂNG NHẬP MẠNG XÃ HỘI =====
+    /** Nhà cung cấp OAuth2: google, facebook, local */
+    @Column(name = "nha_cung_cap_oauth", length = 30)
+    private String oauthProvider;
+
+    /** ID người dùng từ nhà cung cấp OAuth2 */
+    @Column(name = "oauth_provider_id", length = 255)
+    private String oauthProviderId;
+
     @Column(name = "ngay_tao", updatable = false)
     private LocalDateTime createdAt;
 

@@ -40,7 +40,7 @@
                 <div class="form-group">
                     <div style="display: flex; justify-content: space-between; align-items: baseline;">
                         <label class="form-label">Mật khẩu</label>
-                        <a href="#" style="font-size: 12px; color: var(--text-muted);">Quên mật khẩu?</a>
+                        <a href="/forgot-password.html" style="font-size: 12px; color: var(--text-muted);">Quên mật khẩu?</a>
                     </div>
                     <input type="password" id="password" class="form-control" placeholder="••••••••" required>
                 </div>
@@ -49,6 +49,17 @@
                     Đăng nhập
                 </button>
             </form>
+
+            <!-- Đăng nhập mạng xã hội (chỉ hiện khi server đã cấu hình) -->
+            <div id="oauthBox" style="display:none; margin-top: 22px;">
+                <div style="text-align:center; font-size:12px; color: var(--text-muted); margin-bottom: 12px;">hoặc đăng nhập bằng</div>
+                <div style="display:flex; flex-direction:column; gap:10px; align-items:center;">
+                    <div id="googleBtn" style="display:none;"></div>
+                    <button type="button" id="facebookBtn" class="btn btn-outline" style="display:none; width:100%;" onclick="loginWithFacebook()">
+                        Đăng nhập với Facebook
+                    </button>
+                </div>
+            </div>
 
             <!-- Quick Demo Credentials Box -->
             <div style="background: #faf8f5; border: 1px dashed var(--border-color); border-radius: var(--radius-md); padding: 14px; margin-top: 24px; font-size: 12px;">
@@ -77,6 +88,81 @@
             document.getElementById('password').value = pwd;
         }
 
+        // Lưu phiên đăng nhập và chuyển trang theo vai trò
+        function onLoginSuccess(data) {
+            setToken(data.accessToken);
+            setUser(data);
+            showToast('Đăng nhập thành công!', 'success');
+            setTimeout(() => {
+                if (data.roles && data.roles.includes('ROLE_ADMIN')) {
+                    window.location.href = '/admin-dashboard.html';
+                } else if (data.roles && data.roles.includes('ROLE_SELLER')) {
+                    window.location.href = '/seller-dashboard.html';
+                } else {
+                    window.location.href = '/index.html';
+                }
+            }, 500);
+        }
+
+        // Gửi token của Google/Facebook lên server để xác minh
+        async function oauthLogin(provider, token) {
+            try {
+                const res = await apiRequest('/auth/oauth/login', 'POST', { provider, token });
+                if (res && res.data) onLoginSuccess(res.data);
+            } catch (err) {
+                showToast(err.message || 'Đăng nhập thất bại', 'error');
+            }
+        }
+
+        function loadScript(src) {
+            return new Promise((resolve, reject) => {
+                const s = document.createElement('script');
+                s.src = src; s.async = true;
+                s.onload = resolve; s.onerror = reject;
+                document.head.appendChild(s);
+            });
+        }
+
+        function loginWithFacebook() {
+            FB.login(resp => {
+                if (resp.authResponse && resp.authResponse.accessToken) {
+                    oauthLogin('facebook', resp.authResponse.accessToken);
+                }
+            }, { scope: 'email,public_profile' });
+        }
+
+        async function initOAuth() {
+            let cfg;
+            try {
+                const res = await apiRequest('/auth/oauth/config');
+                cfg = res && res.data;
+            } catch (e) { return; }
+            if (!cfg) return;
+
+            if (cfg.googleClientId) {
+                try {
+                    await loadScript('https://accounts.google.com/gsi/client');
+                    google.accounts.id.initialize({
+                        client_id: cfg.googleClientId,
+                        callback: r => oauthLogin('google', r.credential)
+                    });
+                    const g = document.getElementById('googleBtn');
+                    g.style.display = 'block';
+                    google.accounts.id.renderButton(g, { theme: 'outline', size: 'large', width: 320 });
+                    document.getElementById('oauthBox').style.display = 'block';
+                } catch (e) { console.error('Không tải được Google Sign-In', e); }
+            }
+
+            if (cfg.facebookAppId) {
+                try {
+                    await loadScript('https://connect.facebook.net/vi_VN/sdk.js');
+                    FB.init({ appId: cfg.facebookAppId, version: 'v19.0', cookie: false, xfbml: false });
+                    document.getElementById('facebookBtn').style.display = 'block';
+                    document.getElementById('oauthBox').style.display = 'block';
+                } catch (e) { console.error('Không tải được Facebook SDK', e); }
+            }
+        }
+
         async function handleLogin(e) {
             e.preventDefault();
             const btn = document.getElementById('loginSubmitBtn');
@@ -89,19 +175,7 @@
             try {
                 const res = await apiRequest('/auth/login', 'POST', { email, password });
                 if (res && res.data) {
-                    setToken(res.data.accessToken);
-                    setUser(res.data);
-                    showToast('Đăng nhập thành công!', 'success');
-
-                    setTimeout(() => {
-                        if (res.data.roles && res.data.roles.includes('ROLE_ADMIN')) {
-                            window.location.href = '/admin-dashboard.html';
-                        } else if (res.data.roles && res.data.roles.includes('ROLE_SELLER')) {
-                            window.location.href = '/seller-dashboard.html';
-                        } else {
-                            window.location.href = '/index.html';
-                        }
-                    }, 500);
+                    onLoginSuccess(res.data);
                 }
             } catch (err) {
                 showToast(err.message || 'Email hoặc mật khẩu không chính xác', 'error');
@@ -113,7 +187,9 @@
         document.addEventListener('DOMContentLoaded', () => {
             if (isLoggedIn()) {
                 window.location.href = '/index.html';
+                return;
             }
+            initOAuth();
         });
     </script>
 </body>
